@@ -1,0 +1,219 @@
+import json
+import os
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from google import genai
+from google.genai import types
+
+# FastAPI uygulamasını başlat
+app = FastAPI(title="AI Endüstri Mühendisi API")
+
+# Web sitesinin (frontend) bu sunucuya bağlanabilmesi için CORS izni
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Gemini API Anahtarı (Güvenlik için ortam değişkeninden okunur)
+API_KEY = os.getenv("GEMINI_API_KEY", "")
+client = genai.Client(api_key=API_KEY)
+
+
+class MesajIstegi(BaseModel):
+    mesaj: str
+    gecmis: list[dict] = []
+
+
+def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep: dict) -> dict:
+    """
+    Saf Python (Branch & Bound / DFS) ile Tam Sayı Programlama (MIP) çözümü.
+    ortools gerektirmeden %100 kesin maksimum kârı ve üretim adetlerini bulur.
+    """
+    urun_adlari = list(urunler.keys())
+    makine_adlari = list(makineler.keys())
+    if not urun_adlari or not makine_adlari:
+        return {"uygun": False, "hata": "Ürün veya makine bilgisi eksik."}
+
+    karlar = [float(urunler[u]) for u in urun_adlari]
+    kapasiteler = [float(makineler[m]) for m in makine_adlari]
+
+    ust_sinirlar = []
+    for u in urun_adlari:
+        bound = int(talep[u]) if (talep and u in talep and talep[u] is not None) else 200
+        for m, kap in zip(makine_adlari, kapasiteler):
+            sure = float(sure_matrisi.get(m, {}).get(u, 0))
+            if sure > 0:
+                bound = min(bound, int(kap // sure))
+        ust_sinirlar.append(max(0, bound))
+
+    en_iyi_kar = -1.0
+    en_iyi_cozum = [0] * len(urun_adlari)
+    guncel = [0] * len(urun_adlari)
+    kullanilan_kap = [0.0] * len(makine_adlari)
+
+    def dfs(idx: int, kar: float):
+        nonlocal en_iyi_kar, en_iyi_cozum
+        if idx == len(urun_adlari):
+            if kar > en_iyi_kar:
+                en_iyi_kar = kar
+                en_iyi_cozum = guncel.copy()
+            return
+
+        u = urun_adlari[idx]
+        max_burada = ust_sinirlar[idx]
+        for mi, m in enumerate(makine_adlari):
+            sure = float(sure_matrisi.get(m, {}).get(u, 0))
+            if sure > 0:
+                kalan = kapasiteler[mi] - kullanilan_kap[mi]
+                max_burada = min(max_burada, int((kalan + 1e-9) // sure))
+
+        for q in range(max_burada, -1, -1):
+            guncel[idx] = q
+            uygun = True
+            for mi, m in enumerate(makine_adlari):
+                sure = float(sure_matrisi.get(m, {}).get(u, 0))
+                kullanilan_kap[mi] += sure * q
+                if kullanilan_kap[mi] > kapasiteler[mi] + 1e-9:
+                    uygun = False
+            if uygun:
+                dfs(idx + 1, kar + karlar[idx] * q)
+            for mi, m in enumerate(makine_adlari):
+                sure = float(sure_matrisi.get(m, {}).get(u, 0))
+                kullanilan_kap[mi] -= sure * q
+
+    dfs(0, 0.0)
+
+    if en_iyi_kar < 0:
+        return {"uygun": False, "hata": "Bu kısıtlarla uygun (feasible) çözüm bulunamadı."}
+
+    uretim_plani = {
+        u: {"adet": int(en_iyi_cozum[i]), "birim_kar": karlar[i]}
+        for i, u in enumerate(urun_adlari)
+    }
+    return {"uygun": True, "max_kar": round(en_iyi_kar, 2), "uretim_plani": uretim_plani, "cozum": en_iyi_cozum}
+
+
+def or_tools_coz(model_verisi: dict) -> dict:
+    """
+    Saf Python ile Tam Sayı Programlama (MIP) çözümü ve
+    +1 saat ek kapasite (darboğaz/marjinal değer) simülasyonu yapar.
+    """
+    urunler = model_verisi.get("urunler", {})
+    makineler = model_verisi.get("makineler", {})
+    sure_matrisi = model_verisi.get("sure_matrisi", {})
+    talep = model_verisi.get("talep_ust_sinir", {})
+
+    temel = _tam_sayi_coz_saf(urunler, makineler, sure_matrisi, talep)
+    if not temel["uygun"]:
+        return temel
+
+    max_kar = temel["max_kar"]
+    en_iyi_cozum = temel["cozum"]
+    urun_adlari = list(urunler.keys())
+
+    makine_raporu = []
+    darbogazlar = []
+    for m, kap in makineler.items():
+        kap_f = float(kap)
+        kullanilan = sum(
+            float(sure_matrisi.get(m, {}).get(u, 0)) * en_iyi_cozum[i]
+            for i, u in enumerate(urun_adlari)
+        )
+        oran = (kullanilan / kap_f) * 100 if kap_f > 0 else 0
+        makine_raporu.append({
+            "makine": m,
+            "kullanilan": round(kullanilan, 2),
+            "kapasite": kap_f,
+            "oran": round(oran, 1),
+            "darbogaz": oran >= 98.0,
+        })
+
+        # +1 saat marjinal değer simülasyonu
+        yeni_makineler = dict(makineler)
+        yeni_makineler[m] = kap_f + 1.0
+        sim = _tam_sayi_coz_saf(urunler, yeni_makineler, sure_matrisi, talep)
+        if sim["uygun"]:
+            artis = sim["max_kar"] - max_kar
+            if artis > 0:
+                darbogazlar.append({"makine": m, "artis": round(artis, 2)})
+
+    darbogazlar.sort(key=lambda d: d["artis"], reverse=True)
+
+    return {
+        "uygun": True,
+        "max_kar": round(max_kar, 2),
+        "uretim_plani": temel["uretim_plani"],
+        "makine_raporu": makine_raporu,
+        "darbogazlar": darbogazlar,
+    }
+
+
+@app.get("/")
+def ana_sayfa():
+    return {"durum": "çalışıyor", "mesaj": "AI Endüstri Mühendisi API aktif!"}
+
+
+@app.post("/api/analiz")
+def analiz_et(istek: MesajIstegi):
+    sistem_talimati = """
+    Sen Claude gibi adım adım düşünen, kıdemli bir Endüstri Mühendisi yapay zeka asistanısın.
+    Önceki sohbet geçmişini dikkate al! Eğer kullanıcı "peki tişört kârı 150 olursa?" gibi
+    bir önceki problemi değiştiren bir 'What-If' (duyarlılık) sorusu sorarsa, önceki sayıları
+    hatırla, sadece değişen parametreyi güncelle ve yeni optimizasyon modelini çıkar.
+
+    SADECE geçerli JSON döndür:
+    1) Eğer mesaj sayısal bir ÜRETİM OPTİMİZASYONU problemi veya önceki problemin güncellemesi ise:
+    {
+      "tip": "optimizasyon",
+      "yanit": "Değişikliği önceki modele uyguladım, adım adım analiz edip yeniden çözdüm.",
+      "model": {
+        "urunler": {"Urun_Adi": birim_kar},
+        "makineler": {"Makine_Adi": kapasite_saat},
+        "sure_matrisi": {"Makine_Adi": {"Urun_Adi": sure_saat}},
+        "talep_ust_sinir": {}
+      }
+    }
+    2) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
+    {
+      "tip": "sohbet",
+      "yanit": "Detaylı, yapılandırılmış, anlaşılır ve mühendis bakış açılı Türkçe yanıt."
+    }
+    """
+    try:
+        baglam_metni = ""
+        if istek.gecmis:
+            satirlar = []
+            for m in istek.gecmis[-8:]:
+                rol = "Kullanıcı" if m.get("rol") == "user" else "Asistan"
+                satirlar.append(f"{rol}: {m.get('icerik', '')}")
+            baglam_metni = "Önceki Sohbet:\n" + "\n".join(satirlar) + "\n\nYeni Mesaj:\n"
+
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=baglam_metni + istek.mesaj,
+            config=types.GenerateContentConfig(
+                system_instruction=sistem_talimati,
+                response_mime_type="application/json",
+                temperature=0.1,
+            ),
+        )
+        veri = json.loads(response.text)
+
+        if veri.get("tip") == "optimizasyon" and veri.get("model"):
+            sonuc = or_tools_coz(veri["model"])
+            return {
+                "tip": "optimizasyon",
+                "yanit": veri.get("yanit", "Optimizasyon tamamlandı."),
+                "sonuc": sonuc,
+            }
+
+        return {
+            "tip": "sohbet",
+            "yanit": veri.get("yanit", "Yanıt üretilemedi."),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
