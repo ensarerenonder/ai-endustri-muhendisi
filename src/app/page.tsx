@@ -1,0 +1,472 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import * as XLSX from "xlsx";
+
+type Mesaj = {
+  rol: "user" | "bot";
+  icerik: string;
+};
+
+type MakineRaporu = {
+  makine: string;
+  kullanilan: number;
+  kapasite: number;
+  oran: number;
+  darbogaz: boolean;
+};
+
+type Darbogaz = {
+  makine: string;
+  artis: number;
+};
+
+type OptimizasyonSonucu = {
+  uygun: boolean;
+  max_kar: number;
+  uretim_plani: Record<string, { adet: number; birim_kar: number }>;
+  makine_raporu: MakineRaporu[];
+  darbogazlar: Darbogaz[];
+};
+
+export default function Home() {
+  const [mesajlar, setMesajlar] = useState<Mesaj[]>([
+    {
+      rol: "bot",
+      icerik:
+        "Merhaba! Ben senin AI Endüstri Mühendisi asistanınım. Bana yalın üretim, SMED, Kaizen gibi konularda soru sorabilir veya bir üretim problemi yazıp sağdaki panelde canlı optimizasyon & darboğaz analizi alabilirsin.",
+    },
+  ]);
+  const [girdi, setGirdi] = useState("");
+  const [yukleniyor, setYukleniyor] = useState(false);
+  const [sonuc, setSonuc] = useState<OptimizasyonSonucu | null>(null);
+  const [kopyalandi, setKopyalandi] = useState(false);
+  const sohbetSonuRef = useRef<HTMLDivElement>(null);
+  const dosyaInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    sohbetSonuRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [mesajlar]);
+
+  function raporuKopyala() {
+    if (!sonuc) return;
+    const planSatirlari = Object.entries(sonuc.uretim_plani)
+      .map(([urun, info]) => `- ${urun}: ${info.adet} adet (Birim Kâr: ${info.birim_kar.toLocaleString("tr-TR")} TL)`)
+      .join("\n");
+    const makineSatirlari = sonuc.makine_raporu
+      .map((m) => `- ${m.makine}: ${m.kullanilan} / ${m.kapasite} saat (%${m.oran.toFixed(1)})`)
+      .join("\n");
+    const darbogazNotu = sonuc.darbogazlar?.[0]
+      ? `En kritik darboğaz: ${sonuc.darbogazlar[0].makine} (+1 saat = +${sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL)`
+      : "Ek +1 saat kapasite şu an kâr artışı sağlamıyor.";
+
+    const metin = `🤖 AI Endüstri Mühendisi - Optimizasyon Raporu\n\n💰 Maksimum Toplam Kâr: ${sonuc.max_kar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL\n\n📦 Önerilen Üretim Planı:\n${planSatirlari}\n\n⚙️ Makine Kullanımı:\n${makineSatirlari}\n\n🧠 ${darbogazNotu}`;
+
+    navigator.clipboard.writeText(metin).then(() => {
+      setKopyalandi(true);
+      setTimeout(() => setKopyalandi(false), 2000);
+    });
+  }
+
+  function excelIndir() {
+    if (!sonuc) return;
+    const wb = XLSX.utils.book_new();
+
+    const planVerisi = Object.entries(sonuc.uretim_plani).map(([urun, info]) => ({
+      Ürün: urun,
+      "Önerilen Adet": info.adet,
+      "Birim Kâr (TL)": info.birim_kar,
+      "Toplam Kâr (TL)": info.adet * info.birim_kar,
+    }));
+    const wsPlan = XLSX.utils.json_to_sheet(planVerisi);
+    XLSX.utils.book_append_sheet(wb, wsPlan, "Üretim Planı");
+
+    const makineVerisi = sonuc.makine_raporu.map((m) => ({
+      Makine: m.makine,
+      "Kullanılan (Saat)": m.kullanilan,
+      "Kapasite (Saat)": m.kapasite,
+      "Doluluk (%)": m.oran,
+      Durum: m.darbogaz ? "DARBOĞAZ" : "Rahat",
+    }));
+    const wsMakine = XLSX.utils.json_to_sheet(makineVerisi);
+    XLSX.utils.book_append_sheet(wb, wsMakine, "Makine Analizi");
+
+    XLSX.writeFile(wb, "ai-endustri-optimizasyon-raporu.xlsx");
+  }
+
+  function dosyaYukle(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isExcel =
+      file.name.toLowerCase().endsWith(".xlsx") ||
+      file.name.toLowerCase().endsWith(".xls");
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      let icerik = "";
+      if (isExcel) {
+        const data = new Uint8Array(ev.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: "array" });
+        const firstSheet = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheet];
+        icerik = XLSX.utils.sheet_to_csv(worksheet).trim();
+      } else {
+        icerik = String(ev.target?.result || "").trim();
+      }
+
+      if (!icerik) return;
+      gonder(
+        `Aşağıdaki "${file.name}" dosyası verilerini incele ve uygunsa en kârlı üretim planı ile darboğaz analizini çıkar:\n\n${icerik.slice(0, 3000)}`
+      );
+      e.target.value = "";
+    };
+
+    if (isExcel) {
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.readAsText(file, "UTF-8");
+    }
+  }
+
+  async function gonder(ozelMetin?: string) {
+    const metin = (ozelMetin ?? girdi).trim();
+    if (!metin || yukleniyor) return;
+
+    if (!ozelMetin) setGirdi("");
+    setMesajlar((prev) => [...prev, { rol: "user", icerik: metin }]);
+    setYukleniyor(true);
+
+    try {
+      const res = await fetch("http://127.0.0.1:8000/api/analiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mesaj: metin,
+          gecmis: mesajlar.slice(-8),
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+
+      if (data.tip === "optimizasyon" && data.sonuc) {
+        if (data.sonuc.uygun) {
+          setSonuc(data.sonuc);
+          setMesajlar((prev) => [
+            ...prev,
+            {
+              rol: "bot",
+              icerik: `${data.yanit}\n\n💰 Maksimum Kâr: ${data.sonuc.max_kar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL\nDetaylı üretim planı ve darboğaz analizi sağdaki panelde güncellendi.`,
+            },
+          ]);
+        } else {
+          setMesajlar((prev) => [
+            ...prev,
+            {
+              rol: "bot",
+              icerik: `⚠️ ${data.sonuc.hata || "Uygun çözüm bulunamadı."}`,
+            },
+          ]);
+        }
+      } else {
+        setMesajlar((prev) => [
+          ...prev,
+          { rol: "bot", icerik: data.yanit || "Yanıt üretilemedi." },
+        ]);
+      }
+    } catch (err) {
+      console.error(err);
+      setMesajlar((prev) => [
+        ...prev,
+        {
+          rol: "bot",
+          icerik:
+            "⚠️ Backend sunucusuna bağlanılamadı. Diğer terminalde 'py -m uvicorn main:app --reload' komutunun çalıştığından emin ol.",
+        },
+      ]);
+    } finally {
+      setYukleniyor(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen h-screen bg-[#060911] text-slate-100 flex flex-col overflow-hidden">
+      {/* Üst Başlık */}
+      <header className="px-6 py-3.5 border-b border-slate-800/80 bg-slate-950/80 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg">
+            ⚙️
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-white flex items-center gap-2">
+              AI Endüstri Mühendisi
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                Full-Stack
+              </span>
+            </h1>
+            <p className="text-xs text-slate-400">
+              Next.js + FastAPI + Gemini + Tam Sayı Optimizasyon
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={() => {
+            setMesajlar([
+              {
+                rol: "bot",
+                icerik: "Yeni sohbet başlatıldı! Bana bir soru sor veya üretim problemi yaz.",
+              },
+            ]);
+            setSonuc(null);
+          }}
+          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700 transition"
+        >
+          Yeni Sohbet
+        </button>
+      </header>
+
+      {/* Ana İçerik: Sol Sohbet + Sağ Analiz Paneli */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        {/* Sol: Sohbet */}
+        <main className="flex-1 flex flex-col min-w-0">
+          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            {mesajlar.map((m, idx) => (
+              <div
+                key={idx}
+                className={`flex items-start gap-3 max-w-3xl ${
+                  m.rol === "user" ? "ml-auto justify-end" : ""
+                }`}
+              >
+                {m.rol === "bot" && (
+                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm shrink-0">
+                    🤖
+                  </div>
+                )}
+                <div
+                  className={`rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                    m.rol === "user"
+                      ? "bg-gradient-to-br from-cyan-600 to-blue-700 text-white rounded-tr-sm"
+                      : "bg-slate-900/80 border border-slate-800 text-slate-200 rounded-tl-sm"
+                  }`}
+                >
+                  {m.icerik}
+                </div>
+                {m.rol === "user" && (
+                  <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sm shrink-0">
+                    👤
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {yukleniyor && (
+              <div className="flex items-start gap-3 max-w-3xl">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm">
+                  🤖
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-cyan-300 animate-pulse">
+                  🔍 Backend analiz ediyor ve matematiksel modeli çözüyor...
+                </div>
+              </div>
+            )}
+
+            {/* Hızlı Örnek Butonları */}
+            {mesajlar.length === 1 && (
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  onClick={() =>
+                    gonder(
+                      "Atölyemde tişört ve pantolon üretiyorum. Bir tişörtten 120 TL, bir pantolondan 300 TL kâr ediyorum. Haftada dikiş makinesi 100 saat, ütü makinesi 60 saat çalışabiliyor. 1 tişört için dikişte 1 saat, ütüde 0.5 saat gerekiyor. 1 pantolon için dikişte 2 saat, ütüde 1.5 saat gerekiyor. Haftada en fazla 50 tişört satabiliyorum. En kârlı üretim planını çıkar."
+                    )
+                  }
+                  className="text-xs px-3 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
+                >
+                  📦 Örnek Üretim Problemi Çöz
+                </button>
+                <button
+                  onClick={() =>
+                    gonder("SMED tekniği nedir ve bir fabrikada hazırlık süresini nasıl kısaltır?")
+                  }
+                  className="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+                >
+                  💬 SMED Nedir?
+                </button>
+              </div>
+            )}
+            <div ref={sohbetSonuRef} />
+          </div>
+
+          {/* Mesaj Girişi */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              gonder();
+            }}
+            className="p-4 border-t border-slate-800/80 bg-slate-950/70 flex gap-2"
+          >
+            <input
+              ref={dosyaInputRef}
+              type="file"
+              accept=".csv,.txt,.xlsx,.xls,.pdf,*"
+              onChange={dosyaYukle}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => dosyaInputRef.current?.click()}
+              disabled={yukleniyor}
+              title="CSV, Excel, TXT veya PDF dosyası yükle"
+              className="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-200 transition disabled:opacity-50"
+            >
+              📎
+            </button>
+            <input
+              type="text"
+              value={girdi}
+              onChange={(e) => setGirdi(e.target.value)}
+              placeholder="Bir soru sor veya üretim problemini Türkçe yaz..."
+              className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white outline-none"
+            />
+            <button
+              type="submit"
+              disabled={yukleniyor}
+              className="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-semibold text-sm text-white transition disabled:opacity-50"
+            >
+              Gönder
+            </button>
+          </form>
+        </main>
+
+        {/* Sağ: Canlı Optimizasyon & Darboğaz Paneli */}
+        <aside className="w-full lg:w-[400px] border-t lg:border-t-0 lg:border-l border-slate-800/80 bg-slate-950/60 p-5 overflow-y-auto space-y-4">
+          <h2 className="text-sm font-bold text-white">
+            📊 Optimizasyon &amp; Darboğaz Paneli
+          </h2>
+
+          {!sonuc ? (
+            <div className="text-center py-16 text-slate-500 text-xs">
+              Sol taraftan bir üretim problemi yazdığında maksimum kâr, önerilen
+              üretim adetleri ve darboğaz analizi burada canlı görünecektir.
+            </div>
+          ) : (
+            <>
+              <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                  Maksimum Toplam Kâr
+                </div>
+                <div className="text-2xl font-extrabold text-white mt-1">
+                  {sonuc.max_kar.toLocaleString("tr-TR", {
+                    minimumFractionDigits: 2,
+                  })}{" "}
+                  TL
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  📦 Önerilen Üretim Planı
+                </h3>
+                <div className="space-y-2">
+                  {Object.entries(sonuc.uretim_plani).map(([urun, info]) => (
+                    <div
+                      key={urun}
+                      className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-3 py-2"
+                    >
+                      <div>
+                        <div className="text-xs font-semibold text-white">
+                          {urun}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          Birim Kâr: {info.birim_kar.toLocaleString("tr-TR")} TL
+                        </div>
+                      </div>
+                      <div className="text-sm font-bold text-cyan-300">
+                        {info.adet} adet
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  ⚙️ Makine Kullanım &amp; Darboğaz
+                </h3>
+                <div className="space-y-2">
+                  {sonuc.makine_raporu.map((m) => (
+                    <div
+                      key={m.makine}
+                      className="bg-slate-900 border border-slate-800 rounded-xl p-3"
+                    >
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-semibold text-slate-200">
+                          {m.makine}
+                        </span>
+                        <span
+                          className={
+                            m.darbogaz
+                              ? "text-rose-400 font-bold"
+                              : "text-emerald-400"
+                          }
+                        >
+                          %{m.oran.toFixed(1)} {m.darbogaz ? "🔴" : "🟢"}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${
+                            m.darbogaz ? "bg-rose-500" : "bg-emerald-500"
+                          }`}
+                          style={{ width: `${Math.min(100, m.oran)}%` }}
+                        />
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        {m.kullanilan} / {m.kapasite} saat
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {sonuc.darbogazlar?.length > 0 && (
+                <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
+                  <div className="font-bold text-rose-300 mb-1">
+                    🧠 Stratejik Mühendis Yorumu
+                  </div>
+                  <p className="text-slate-200">
+                    En kritik darboğaz:{" "}
+                    <strong>{sonuc.darbogazlar[0].makine}</strong>. Bu makineye{" "}
+                    <strong>+1 saat</strong> ek kapasite eklerseniz kârınız{" "}
+                    <strong className="text-emerald-300">
+                      +{sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL
+                    </strong>{" "}
+                    artar!
+                  </p>
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  onClick={raporuKopyala}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+                >
+                  {kopyalandi ? "✅ Kopyalandı!" : "📋 Raporu Kopyala"}
+                </button>
+                <button
+                  onClick={excelIndir}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
+                >
+                  📥 Excel İndir (.xlsx)
+                </button>
+              </div>
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
