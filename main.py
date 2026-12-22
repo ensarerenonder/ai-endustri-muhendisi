@@ -19,8 +19,8 @@ app.add_middleware(
 )
 
 # Gemini API Anahtarı (Güvenlik için ortam değişkeninden okunur)
-API_KEY = os.getenv("GEMINI_API_KEY", "")
-client = genai.Client(api_key=API_KEY)
+API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+client = genai.Client(api_key=API_KEY) if API_KEY else None
 
 
 class MesajIstegi(BaseModel):
@@ -184,6 +184,12 @@ def analiz_et(istek: MesajIstegi):
     }
     """
     try:
+        if not client or not API_KEY:
+            raise HTTPException(
+                status_code=500,
+                detail="GEMINI_API_KEY ortam değişkeni tanımlı değil. Render Environment ayarını kontrol edin.",
+            )
+
         baglam_metni = ""
         if istek.gecmis:
             satirlar = []
@@ -192,15 +198,32 @@ def analiz_et(istek: MesajIstegi):
                 satirlar.append(f"{rol}: {m.get('icerik', '')}")
             baglam_metni = "Önceki Sohbet:\n" + "\n".join(satirlar) + "\n\nYeni Mesaj:\n"
 
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=baglam_metni + istek.mesaj,
-            config=types.GenerateContentConfig(
-                system_instruction=sistem_talimati,
-                response_mime_type="application/json",
-                temperature=0.1,
-            ),
-        )
+        model_adaylari = [
+            os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            "gemini-2.5-flash-lite",
+            "gemini-3.5-flash-lite",
+        ]
+        response = None
+        son_hata = None
+        for model_adi in model_adaylari:
+            try:
+                response = client.models.generate_content(
+                    model=model_adi,
+                    contents=baglam_metni + istek.mesaj,
+                    config=types.GenerateContentConfig(
+                        system_instruction=sistem_talimati,
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                    ),
+                )
+                break
+            except Exception as model_err:
+                son_hata = model_err
+                continue
+
+        if response is None or not response.text:
+            raise RuntimeError(f"Gemini yanıt üretemedi: {son_hata}")
+
         veri = json.loads(response.text)
 
         if veri.get("tip") == "optimizasyon" and veri.get("model"):
