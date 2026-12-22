@@ -138,7 +138,11 @@ export default function Home() {
     setYukleniyor(true);
 
     try {
-      const res = await fetch("http://127.0.0.1:8000/api/analiz", {
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://ai-endustri-muhendisi.onrender.com";
+
+      const res = await fetch(`${apiUrl}/api/analiz`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
