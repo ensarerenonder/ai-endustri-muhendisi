@@ -26,7 +26,7 @@ type Darbogaz = {
 type OkunanVeriler = {
   urunler?: Record<string, number>;
   makineler?: Record<string, number>;
-  talep_sinirlari?: Record<string, number>;
+  talep_ust_sinir?: Record<string, number>;
   sure_matrisi?: Record<string, Record<string, number>>;
 };
 
@@ -139,6 +139,46 @@ const VARSAYILAN_MESAJ: Mesaj = {
   icerik:
     "Merhaba! Ben senin AI Endüstri Mühendisi asistanınım. Bana yalın üretim, SMED, Kaizen gibi konularda soru sorabilir veya bir üretim problemi yazıp sağdaki panelde canlı optimizasyon & darboğaz analizi alabilirsin.",
 };
+
+// Her modül için örnek soru ve Excel şablonu
+type Modul = "opt" | "eoq" | "abc" | "hat" | "oee" | "cpm" | "kuyruk";
+
+const MODULLER: Record<Modul, { soru: string; sablon: (string | number)[][] }> = {
+  opt: {
+    soru: "Atölyemde tişört ve pantolon üretiyorum. Bir tişörtten 120 TL, bir pantolondan 300 TL kâr ediyorum. Haftada dikiş makinesi 100 saat, ütü makinesi 60 saat çalışabiliyor. 1 tişört için dikişte 1 saat, ütüde 0.5 saat gerekiyor. 1 pantolon için dikişte 2 saat, ütüde 1.5 saat gerekiyor. Haftada en fazla 50 tişört satabiliyorum. En kârlı üretim planını çıkar.",
+    sablon: [["Ürün", "Birim Kâr (TL)", "Dikiş (saat/adet)", "Ütü (saat/adet)", "En Fazla Talep"], ["Tişört", 120, 1, 0.5, 50], ["Pantolon", 300, 2, 1.5, ""], ["Makine Kapasitesi (saat)", "", 100, 60, ""]],
+  },
+  eoq: {
+    soru: "EOQ analizi yap: yıllık talep 12000 adet, sipariş maliyeti 300 TL, birim başına yıllık elde tutma maliyeti 4 TL, tedarik süresi 5 gün.",
+    sablon: [["Yıllık Talep", "Sipariş Maliyeti (TL)", "Yıllık Elde Tutma Maliyeti (TL/birim)", "Tedarik Süresi (gün)"], [12000, 300, 4, 5]],
+  },
+  abc: {
+    soru: "ABC envanter analizi yap. Ürün, yıllık talep ve birim fiyat (TL): Motor 120 adet 2500; Rulman 3000 adet 45; Kayış 800 adet 60; Vida 20000 adet 0.5; Conta 5000 adet 2; Sensör 300 adet 400.",
+    sablon: [["Ürün", "Yıllık Talep", "Birim Fiyat (TL)"], ["Motor", 120, 2500], ["Rulman", 3000, 45], ["Kayış", 800, 60], ["Vida", 20000, 0.5]],
+  },
+  hat: {
+    soru: "Hat analizi yap: Kesim 42 sn, Dikiş 68 sn, Ütü 55 sn, Kontrol 30 sn, Paketleme 48 sn. Günlük hedef 400 adet, günlük çalışma süresi 28800 sn.",
+    sablon: [["İstasyon", "Süre (sn)", "Öncül", "Günlük Hedef", "Günlük Süre (sn)"], ["Kesim", 42, "-", 400, 28800], ["Dikiş", 68, "Kesim", "", ""], ["Ütü", 55, "Dikiş", "", ""]],
+  },
+  oee: {
+    soru: "OEE analizi yap: Planlanan üretim süresi 480 dakika, plansız duruş 45 dakika, ideal çevrim süresi 30 saniye, toplam üretim 780 adet, hatalı (fire) üretim 22 adet.",
+    sablon: [["Planlanan Süre (dk)", "Plansız Duruş (dk)", "İdeal Çevrim (sn)", "Toplam Üretim", "Hatalı Üretim"], [480, 45, 30, 780, 22]],
+  },
+  cpm: {
+    soru: "CPM analizi yap: A görevi 4 gün (öncül yok), B görevi 6 gün (öncül A), C görevi 3 gün (öncül A), D görevi 5 gün (öncül B ve C), E görevi 2 gün (öncül D).",
+    sablon: [["Görev", "Süre (gün)", "Öncüller"], ["A", 4, "-"], ["B", 6, "A"], ["C", 3, "A"], ["D", 5, "B, C"]],
+  },
+  kuyruk: {
+    soru: "M/M/1 kuyruk analizi yap: saatte ortalama 12 müşteri geliyor, saatte 15 müşteriye hizmet verilebiliyor.",
+    sablon: [["Geliş Hızı (müşteri/saat)", "Hizmet Hızı (müşteri/saat)"], [12, 15]],
+  },
+};
+
+function sablonIndir(modul: Modul) {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(MODULLER[modul].sablon), "Veri");
+  XLSX.writeFile(wb, `${modul}_sablon.xlsx`);
+}
 
 function satirIciBicimlendir(metin: string) {
   const parcalar = metin.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -304,6 +344,7 @@ export default function Home() {
     ad: string;
   } | null>(null);
   const [surukleniyor, setSurukleniyor] = useState(false);
+  const [sunucu, setSunucu] = useState<"hazir" | "bekliyor" | "uyaniyor" | "hata">("bekliyor");
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -325,6 +366,16 @@ export default function Home() {
       }
     } catch {}
     setAktifSohbetId(String(Date.now()));
+  }, []);
+
+  // Sayfa açılınca arka ucu sessizce uyandır
+  useEffect(() => {
+    const zamanlayici = setTimeout(() => setSunucu("uyaniyor"), 3000);
+    fetch(`${API_URL}/`, { signal: AbortSignal.timeout(90_000) })
+      .then((r) => setSunucu(r.ok ? "hazir" : "hata"))
+      .catch(() => setSunucu("hata"))
+      .finally(() => clearTimeout(zamanlayici));
+    return () => clearTimeout(zamanlayici);
   }, []);
 
   useEffect(() => {
@@ -951,6 +1002,14 @@ export default function Home() {
         </div>
       </header>
 
+      {(sunucu === "uyaniyor" || sunucu === "hata") && (
+        <div role="status" className="px-6 py-2 text-xs text-amber-200 bg-amber-950/50 border-b border-amber-500/30">
+          {sunucu === "uyaniyor"
+            ? "⏳ Sunucu uyanıyor, ilk açılış yaklaşık bir dakika sürebilir."
+            : "⚠️ Sunucuya ulaşılamadı. Biraz bekleyip sayfayı yenile."}
+        </div>
+      )}
+
       {/* API Anahtarı (BYOK) Ayar Penceresi */}
       {apiModalAcik && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
@@ -1320,6 +1379,22 @@ export default function Home() {
             </button>
           </div>
 
+          <div className="flex gap-2">
+            <button
+              onClick={() => gonder(MODULLER[sagSekme].soru)}
+              disabled={yukleniyor}
+              className="flex-1 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold border border-cyan-500/30 transition disabled:opacity-50"
+            >
+              ▶ Örnek çalıştır
+            </button>
+            <button
+              onClick={() => sablonIndir(sagSekme)}
+              className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+            >
+              📥 Excel şablonu
+            </button>
+          </div>
+
           {sagSekme === "kuyruk" ? (
             (() => {
               const lam = Number(kuyrukLambda);
@@ -1440,16 +1515,6 @@ export default function Home() {
                   <strong>Proje Süresi</strong>, <strong>Kritik Yol</strong> ve{" "}
                   <strong>Gantt Şeması</strong> burada otomatik oluşsun.
                 </p>
-                <button
-                  onClick={() =>
-                    gonder(
-                      "CPM analizi yap: A görevi 4 gün (öncül yok), B görevi 6 gün (öncül A), C görevi 3 gün (öncül A), D görevi 5 gün (öncül B ve C), E görevi 2 gün (öncül D)."
-                    )
-                  }
-                  className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
-                >
-                  ⏱️ Örnek CPM Analizi Çalıştır
-                </button>
               </div>
             ) : (
               <div className="space-y-4">
@@ -1654,16 +1719,6 @@ export default function Home() {
                   <strong>Performans</strong>, <strong>Kalite</strong> ve{" "}
                   <strong>Toplam OEE</strong> skoru burada otomatik oluşsun.
                 </p>
-                <button
-                  onClick={() =>
-                    gonder(
-                      "OEE analizi yap: Planlanan üretim süresi 480 dakika, plansız duruş 45 dakika, ideal çevrim süresi 30 saniye, toplam üretim 780 adet, hatalı (fire) üretim 22 adet."
-                    )
-                  }
-                  className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
-                >
-                  🏭 Örnek OEE Analizi Çalıştır
-                </button>
               </div>
             ) : (
               <div className="space-y-4">
@@ -2132,6 +2187,8 @@ export default function Home() {
                                 className="px-2 py-0.5 rounded bg-slate-950 border border-slate-700"
                               >
                                 {u}: <strong className="text-white">{kar} TL</strong>
+                                {sonuc.okunan_veriler?.talep_ust_sinir?.[u] != null &&
+                                  ` (en fazla ${sonuc.okunan_veriler.talep_ust_sinir[u]})`}
                               </span>
                             )
                           )}
