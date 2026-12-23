@@ -138,7 +138,7 @@ const API_URL =
 const VARSAYILAN_MESAJ: Mesaj = {
   rol: "bot",
   icerik:
-    "Merhaba! Ben senin AI Endüstri Mühendisi asistanınım. Bana yalın üretim, SMED, Kaizen gibi konularda soru sorabilir veya bir üretim problemi yazıp sağdaki panelde canlı optimizasyon & darboğaz analizi alabilirsin.",
+    "Merhaba! Ben senin AI Endüstri Mühendisi asistanınım. Bana yalın üretim, SMED, Kaizen gibi konularda soru sorabilir veya bir üretim problemi yazıp sonuç panelinde canlı optimizasyon & darboğaz analizi alabilirsin.",
 };
 
 // Her modül için örnek soru ve Excel şablonu
@@ -346,6 +346,7 @@ export default function Home() {
   } | null>(null);
   const [surukleniyor, setSurukleniyor] = useState(false);
   const [sunucu, setSunucu] = useState<"hazir" | "bekliyor" | "uyaniyor" | "hata">("bekliyor");
+  const [mobilGorunum, setMobilGorunum] = useState<"sohbet" | "sonuc">("sohbet");
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -478,6 +479,7 @@ export default function Home() {
     setGirdi("");
     setBekleyenDosya(null);
     setYukleniyor(true);
+    setMobilGorunum("sohbet");
 
     let gonderilecekBase64 = aktifDosya?.base64;
     let gonderilecekTip = aktifDosya?.mimeTipi;
@@ -555,6 +557,8 @@ export default function Home() {
           setKuyrukMu(String(veri.kuyruk.mu_hiz));
         setSagSekme("kuyruk");
       }
+
+      if (veri.tip !== "sohbet") setMobilGorunum("sonuc");
 
       setMesajlar([
         ...guncelGecmis,
@@ -960,9 +964,9 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen h-screen bg-[#060911] text-slate-100 flex flex-col overflow-hidden">
+    <div className="h-dvh bg-[#060911] text-slate-100 flex flex-col overflow-hidden">
       {/* Üst Başlık */}
-      <header className="px-6 py-3.5 border-b border-slate-800/80 bg-slate-950/80 flex items-center justify-between shrink-0">
+      <header className="px-3 sm:px-6 py-2 sm:py-3.5 gap-2 border-b border-slate-800/80 bg-slate-950/80 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setGecmisPanelAcik((v) => !v)}
@@ -971,14 +975,14 @@ export default function Home() {
           >
             ☰
           </button>
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg">
+          <div className="hidden sm:flex w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg">
             ⚙️
           </div>
           <div>
-            <h1 className="text-base font-bold text-white flex items-center gap-2">
+            <h1 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
               AI Endüstri Mühendisi
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="hidden sm:block text-xs text-slate-400">
               Üretim problemini yaz, hesaplayıp grafikle göstereyim.
             </p>
           </div>
@@ -992,7 +996,8 @@ export default function Home() {
                 : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
             }`}
           >
-            {kullaniciApiKey ? "🔑 API Aktif" : "🔑 API Ayarları"}
+            🔑<span className="hidden sm:inline">{kullaniciApiKey ? " API Aktif" : " API Ayarları"}</span>
+            <span className="sm:hidden">{kullaniciApiKey ? " ✓" : ""}</span>
           </button>
           <button
             onClick={yeniSohbetBaslat}
@@ -1077,6 +1082,21 @@ export default function Home() {
         </div>
       )}
 
+      {/* Telefonda sohbet ve sonuçlar arasında geçiş */}
+      <nav className="lg:hidden grid grid-cols-2 gap-1 p-2 border-b border-slate-800/80 shrink-0">
+        {(["sohbet", "sonuc"] as const).map((g) => (
+          <button
+            key={g}
+            onClick={() => setMobilGorunum(g)}
+            className={`py-2 rounded-lg text-xs font-semibold transition ${
+              mobilGorunum === g ? "bg-cyan-600 text-white" : "bg-slate-900 text-slate-400"
+            }`}
+          >
+            {g === "sohbet" ? "💬 Sohbet" : "📊 Sonuçlar"}
+          </button>
+        ))}
+      </nav>
+
       {/* Ana İçerik: Sol Sohbet + Sağ Optimizasyon Paneli */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         {/* Sol Açılır-Kapanır Sohbet Geçmişi (Sidebar) */}
@@ -1130,7 +1150,7 @@ export default function Home() {
             if (e.currentTarget === e.target) setSurukleniyor(false);
           }}
           onDrop={surukleBirakildi}
-          className="flex-1 flex flex-col overflow-hidden relative"
+          className={`flex-1 min-h-0 flex-col overflow-hidden relative ${mobilGorunum === "sohbet" ? "flex" : "hidden lg:flex"}`}
         >
           {surukleniyor && (
             <div className="absolute inset-0 z-30 bg-slate-950/85 border-2 border-dashed border-cyan-400 m-3 rounded-2xl flex flex-col items-center justify-center gap-2 pointer-events-none">
@@ -1291,8 +1311,8 @@ export default function Home() {
                     gonder();
                   }
                 }}
-                placeholder="Bir soru sor veya üretim problemini yaz... (Alt satır: Shift+Enter)"
-                className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white outline-none resize-none max-h-32 overflow-y-auto"
+                placeholder="Problemini yaz..."
+                className="flex-1 min-w-0 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-base sm:text-sm text-white outline-none resize-none max-h-32 overflow-y-auto"
               />
               <button
                 type="submit"
@@ -1306,7 +1326,7 @@ export default function Home() {
         </main>
 
         {/* Sağ: Canlı Optimizasyon & Grafik Paneli */}
-        <aside className="w-full lg:w-[420px] border-t lg:border-t-0 lg:border-l border-slate-800/80 bg-slate-950/60 p-5 overflow-y-auto space-y-4">
+        <aside className={`w-full lg:w-[420px] flex-1 lg:flex-none min-h-0 lg:border-l border-slate-800/80 bg-slate-950/60 p-4 lg:p-5 overflow-y-auto space-y-4 ${mobilGorunum === "sonuc" ? "block" : "hidden lg:block"}`}>
           <div className="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setSagSekme("opt")}
@@ -1791,7 +1811,7 @@ export default function Home() {
               <div className="space-y-4 text-center py-12 px-2">
                 <div className="text-3xl">📈</div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Sol taraftan bir <strong>Excel/CSV</strong> ürün listesi yükle veya
+                  Sohbete bir <strong>Excel/CSV</strong> ürün listesi yükle veya
                   sohbete <em>&quot;ABC envanter analizi yap&quot;</em> yaz; A/B/C
                   sınıflandırması ve <strong>Pareto Eğrisi</strong> burada otomatik oluşsun.
                 </p>
@@ -2164,7 +2184,7 @@ export default function Home() {
             })()
           ) : !sonuc ? (
             <div className="text-center py-16 text-slate-500 text-xs">
-              Sol taraftan bir üretim problemi yazdığında maksimum kâr, önerilen
+              Sohbete bir üretim problemi yazdığında maksimum kâr, önerilen
               üretim adetleri ve darboğaz analizi burada canlı görünecektir.
             </div>
           ) : (
