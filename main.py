@@ -168,7 +168,7 @@ def analiz_et(istek: MesajIstegi):
     Önceki sohbet geçmişini dikkate al! Eğer kullanıcı "peki tişört kârı 150 olursa?" gibi
     bir önceki problemi değiştiren bir 'What-If' (duyarlılık) sorusu sorarsa, önceki sayıları
     hatırla, sadece değişen parametreyi güncelle ve yeni optimizasyon modelini çıkar.
-
+    Eğer kullanıcı bir görsel veya PDF dosyası eklediyse, dosya doğrudan sana iletilmiştir; ASLA "dosyayı göremiyorum" deme, içindeki yazıları/tabloları okuyup doğrudan analiz et.
     SADECE geçerli JSON döndür:
     1) Eğer mesaj sayısal bir ÜRETİM OPTİMİZASYONU problemi veya önceki problemin güncellemesi ise:
     {
@@ -210,49 +210,10 @@ def analiz_et(istek: MesajIstegi):
                 types.Part.from_bytes(data=dosya_bytes, mime_type=istek.dosya_tipi),
                 baglam_metni + ek_not,
             ]
-
-        model_adaylari = [
-            "gemini-2.0-flash",
-            "gemini-2.0-flash-lite",
-            os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-            "gemini-2.5-flash-lite",
-            "gemini-1.5-flash",
-        ]
-        response = None
-        son_hata = None
-        for model_adi in model_adaylari:
-            try:
-                response = client.models.generate_content(
-                    model=model_adi,
-                    contents=icerik_girdisi,
-                    config=types.GenerateContentConfig(
-                        system_instruction=sistem_talimati,
-                        response_mime_type="application/json",
-                        temperature=0.1,
-                    ),
-                )
-                break
-            except Exception as model_err:
-                son_hata = model_err
-                continue
-
-        if response is None or not response.text:
-            raise RuntimeError(f"Gemini yanıt üretemedi: {son_hata}")
-
-        ham_metin = response.text.strip()
-        if ham_metin.startswith("```"):
-            ham_metin = ham_metin.strip("`")
-            if ham_metin.lower().startswith("json"):
-                ham_metin = ham_metin[4:].strip()
-
-        veri = json.loads(ham_metin)
-
-        if veri.get("tip") == "optimizasyon" and veri.get("model"):
-            sonuc = or_tools_coz(veri["model"])
+        elif "dosyasını incele" in istek.mesaj:
             return {
-                "tip": "optimizasyon",
-                "yanit": veri.get("yanit", "Optimizasyon tamamlandı."),
-                "sonuc": sonuc,
+                "tip": "sohbet",
+                "yanit": "⚠️ Dosya verisi (base64) sunucuya ulaşmadı. Lütfen sayfayı yenileyip (Ctrl+F5) tekrar deneyin.",
             }
 
         return {
