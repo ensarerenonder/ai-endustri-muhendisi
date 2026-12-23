@@ -352,6 +352,19 @@ def analiz_et(istek: MesajIstegi):
       }
     }
     5) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
+    {
+      "tip": "sohbet",
+      "yanit": "Net, adım adım sayısal çözümlü ve profesyonel mühendislik cevabın buraya..."
+    }
+    """
+
+    try:
+        aktif_client = (
+            genai.Client(api_key=istek.kullanici_api_key.strip())
+            if istek.kullanici_api_key and istek.kullanici_api_key.strip()
+            else default_client
+        )
+        if aktif_client is None:
             raise HTTPException(
                 status_code=500,
                 detail="GEMINI_API_KEY ortam değişkeni tanımlı değil ve kullanıcı anahtarı gönderilmedi.",
