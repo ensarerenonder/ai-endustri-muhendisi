@@ -125,6 +125,136 @@ const VARSAYILAN_MESAJ: Mesaj = {
     "Merhaba! Ben senin AI Endüstri Mühendisi asistanınım. Bana yalın üretim, SMED, Kaizen gibi konularda soru sorabilir veya bir üretim problemi yazıp sağdaki panelde canlı optimizasyon & darboğaz analizi alabilirsin.",
 };
 
+function satirIciBicimlendir(metin: string) {
+  const parcalar = metin.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parcalar.map((parca, i) => {
+    if (parca.startsWith("**") && parca.endsWith("**")) {
+      return (
+        <strong key={i} className="font-bold text-white">
+          {parca.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (parca.startsWith("`") && parca.endsWith("`")) {
+      return (
+        <code
+          key={i}
+          className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-xs font-mono border border-slate-700"
+        >
+          {parca.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={i}>{parca}</span>;
+  });
+}
+
+function MarkdownMetin({ icerik }: { icerik: string }) {
+  const satirlar = icerik.split("\n");
+  const bloklar: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < satirlar.length) {
+    const satir = satirlar[i].trim();
+
+    // Markdown Tablosu Algılama
+    if (
+      satir.startsWith("|") &&
+      i + 1 < satirlar.length &&
+      satirlar[i + 1].trim().includes("---")
+    ) {
+      const basliklar = satir
+        .split("|")
+        .filter((h) => h.trim() !== "")
+        .map((h) => h.trim());
+      i += 2;
+      const govdeSatirlari: string[][] = [];
+      while (i < satirlar.length && satirlar[i].trim().startsWith("|")) {
+        const hucreler = satirlar[i]
+          .trim()
+          .split("|")
+          .filter((h) => h.trim() !== "")
+          .map((h) => h.trim());
+        govdeSatirlari.push(hucreler);
+        i++;
+      }
+      bloklar.push(
+        <div
+          key={`tbl-${i}`}
+          className="my-2 overflow-x-auto rounded-xl border border-slate-700/80"
+        >
+          <table className="w-full text-xs text-left border-collapse">
+            <thead className="bg-slate-800/90 text-cyan-300">
+              <tr>
+                {basliklar.map((b, bi) => (
+                  <th
+                    key={bi}
+                    className="px-3 py-2 font-semibold border-b border-slate-700 whitespace-nowrap"
+                  >
+                    {satirIciBicimlendir(b)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800 bg-slate-950/60">
+              {govdeSatirlari.map((row, ri) => (
+                <tr key={ri} className="hover:bg-slate-800/40">
+                  {row.map((cell, ci) => (
+                    <td
+                      key={ci}
+                      className="px-3 py-1.5 text-slate-200 whitespace-nowrap"
+                    >
+                      {satirIciBicimlendir(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    // Başlıklar (###, ##, #)
+    if (/^#{1,3}\s+/.test(satir)) {
+      const temiz = satir.replace(/^#{1,3}\s+/, "");
+      bloklar.push(
+        <div
+          key={`h-${i}`}
+          className="font-bold text-cyan-300 text-sm pt-2 pb-0.5"
+        >
+          {satirIciBicimlendir(temiz)}
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Madde İşareti (- veya *)
+    if (/^[-*]\s+/.test(satir)) {
+      const temiz = satir.replace(/^[-*]\s+/, "");
+      bloklar.push(
+        <div key={`li-${i}`} className="flex items-start gap-2 pl-1">
+          <span className="text-cyan-400 font-bold">•</span>
+          <span>{satirIciBicimlendir(temiz)}</span>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    if (satir === "") {
+      bloklar.push(<div key={`br-${i}`} className="h-1.5" />);
+    } else {
+      bloklar.push(<div key={`p-${i}`}>{satirIciBicimlendir(satirlar[i])}</div>);
+    }
+    i++;
+  }
+
+  return <div className="space-y-1">{bloklar}</div>;
+}
+
 export default function Home() {
   const [mesajlar, setMesajlar] = useState<Mesaj[]>([VARSAYILAN_MESAJ]);
   const [girdi, setGirdi] = useState("");
@@ -729,7 +859,11 @@ export default function Home() {
                       />
                     </div>
                   )}
-                  {m.icerik}
+                  {m.rol === "bot" ? (
+                    <MarkdownMetin icerik={m.icerik} />
+                  ) : (
+                    m.icerik
+                  )}
                 </div>
                 {m.rol === "user" && (
                   <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sm shrink-0">
