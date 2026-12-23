@@ -727,5 +727,7 @@ def analiz_et(istek: MesajIstegi):
             "tip": "sohbet",
             "yanit": veri.get("yanit", "Yanıt üretilemedi."),
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
