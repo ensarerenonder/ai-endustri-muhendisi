@@ -156,6 +156,11 @@ export default function Home() {
   const [cpmSonuc, setCpmSonuc] = useState<CpmSonucu | null>(null);
   const [kuyrukLambda, setKuyrukLambda] = useState("12");
   const [kuyrukMu, setKuyrukMu] = useState("15");
+  const [sonGorsel, setSonGorsel] = useState<{
+    base64: string;
+    mimeTipi: string;
+    ad: string;
+  } | null>(null);
   const [surukleniyor, setSurukleniyor] = useState(false);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
