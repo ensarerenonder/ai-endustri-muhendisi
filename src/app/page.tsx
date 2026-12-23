@@ -979,6 +979,91 @@ export default function Home() {
               </div>
             )
           ) : sagSekme === "hat" ? (
+            !hatSonuc ? (
+              <div className="space-y-4 text-center py-12 px-2">
+                <div className="text-3xl">⚡</div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Sohbete <em>&quot;Hat dengeleme yap&quot;</em> yazıp istasyon
+                  sürelerini ve günlük hedefi paylaş veya Excel/CSV yükle;{" "}
+                  <strong>Takt Time</strong>, <strong>Hat Verimliliği</strong>{" "}
+                  ve darboğaz istasyon burada otomatik oluşsun.
+                </p>
+                <button
+                  onClick={() =>
+                    gonder(
+                      "Hat dengeleme yap: Günlük çalışma süresi 28800 saniye, günlük hedef 360 adet. İstasyonlar: 1_Kesim 42 sn, 2_Dikis 68 sn (öncül: 1_Kesim), 3_Kalite_Kontrol 35 sn (öncül: 2_Dikis), 4_Utu 55 sn (öncül: 3_Kalite_Kontrol), 5_Paketleme 28 sn (öncül: 4_Utu)."
+                    )
+                  }
+                  className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
+                >
+                  ⚡ Örnek Hat Dengeleme Çalıştır
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                    Takt Time (Hedef Çevrim Süresi)
+                  </div>
+                  <div className="text-2xl font-extrabold text-white mt-1">
+                    {hatSonuc.takt_time} sn / adet
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    Teorik Min. İstasyon: {hatSonuc.teorik_min_istasyon} | Mevcut:{" "}
+                    {hatSonuc.istasyon_sayisi}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">
+                      Hat Verimliliği
+                    </div>
+                    <div className="text-sm font-bold text-emerald-300 mt-0.5">
+                      %{hatSonuc.hat_verimliligi}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">Denge Kaybı</div>
+                    <div className="text-sm font-bold text-amber-300 mt-0.5">
+                      %{hatSonuc.denge_kaybi}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {hatSonuc.istasyonlar.map((ist) => (
+                    <div
+                      key={ist.ad}
+                      className="bg-slate-900 border border-slate-800 rounded-xl p-3"
+                    >
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-semibold text-slate-200">
+                          {ist.ad}
+                        </span>
+                        <span
+                          className={
+                            ist.takt_asti
+                              ? "text-rose-400 font-bold"
+                              : "text-cyan-300"
+                          }
+                        >
+                          {ist.sure} sn {ist.darbogaz ? "🔴" : ""}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${
+                            ist.takt_asti ? "bg-rose-500" : "bg-cyan-500"
+                          }`}
+                          style={{ width: `${Math.min(100, ist.doluluk)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
                   <div className="font-bold text-rose-300 mb-1">
                     🧠 Darboğaz Yorumu
                   </div>
