@@ -216,6 +216,47 @@ def analiz_et(istek: MesajIstegi):
                 "yanit": "⚠️ Dosya verisi (base64) sunucuya ulaşmadı. Lütfen sayfayı yenileyip (Ctrl+F5) tekrar deneyin.",
             }
 
+        model_adaylari = [
+            os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
+            "gemini-2.5-flash",
+            "gemini-2.0-flash-lite",
+            "gemini-2.5-flash-lite",
+        ]
+        response = None
+        son_hata = None
+        for model_adi in model_adaylari:
+            try:
+                response = client.models.generate_content(
+                    model=model_adi,
+                    contents=icerik_girdisi,
+                    config=types.GenerateContentConfig(
+                        system_instruction=sistem_talimati,
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                    ),
+                )
+                break
+            except Exception as model_err:
+                son_hata = model_err
+                continue
+
+        if response is None or not response.text:
+            raise RuntimeError(f"Gemini yanıt üretemedi: {son_hata}")
+
+        temiz_metin = response.text.strip()
+        if temiz_metin.startswith("```"):
+            temiz_metin = temiz_metin.strip("`").removeprefix("json").strip()
+
+        veri = json.loads(temiz_metin)
+
+        if veri.get("tip") == "optimizasyon" and veri.get("model"):
+            sonuc = or_tools_coz(veri["model"])
+            return {
+                "tip": "optimizasyon",
+                "yanit": veri.get("yanit", "Optimizasyon tamamlandı."),
+                "sonuc": sonuc,
+            }
+
         return {
             "tip": "sohbet",
             "yanit": veri.get("yanit", "Yanıt üretilemedi."),
