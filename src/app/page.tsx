@@ -90,6 +90,24 @@ type OeeSonucu = {
   en_buyuk_kayip_orani: number;
 };
 
+type CpmGorev = {
+  ad: string;
+  sure: number;
+  es: number;
+  ef: number;
+  ls: number;
+  lf: number;
+  bolluk: number;
+  kritik: boolean;
+};
+
+type CpmSonucu = {
+  uygun: boolean;
+  proje_suresi: number;
+  kritik_yol: string[];
+  gorevler: CpmGorev[];
+};
+
 type SohbetKaydi = {
   id: string;
   baslik: string;
@@ -125,12 +143,9 @@ export default function Home() {
     onizlemeUrl?: string;
     metinIcerik?: string;
   } | null>(null);
-  const [sonGorsel, setSonGorsel] = useState<{
-    base64: string;
-    mimeTipi: string;
-    ad: string;
-  } | null>(null);
-  const [sagSekme, setSagSekme] = useState<"opt" | "eoq" | "abc" | "hat" | "oee">("opt");
+  const [sagSekme, setSagSekme] = useState<
+    "opt" | "eoq" | "abc" | "hat" | "oee" | "cpm" | "kuyruk"
+  >("opt");
   const [eoqTalep, setEoqTalep] = useState("10000");
   const [eoqSiparisMaliyeti, setEoqSiparisMaliyeti] = useState("250");
   const [eoqTutmaMaliyeti, setEoqTutmaMaliyeti] = useState("5");
@@ -138,6 +153,9 @@ export default function Home() {
   const [abcSonuc, setAbcSonuc] = useState<AbcSonucu | null>(null);
   const [hatSonuc, setHatSonuc] = useState<HatSonucu | null>(null);
   const [oeeSonuc, setOeeSonuc] = useState<OeeSonucu | null>(null);
+  const [cpmSonuc, setCpmSonuc] = useState<CpmSonucu | null>(null);
+  const [kuyrukLambda, setKuyrukLambda] = useState("12");
+  const [kuyrukMu, setKuyrukMu] = useState("15");
   const [surukleniyor, setSurukleniyor] = useState(false);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
@@ -326,6 +344,15 @@ export default function Home() {
       } else if (veri.tip === "oee" && veri.oee?.uygun) {
         setOeeSonuc(veri.oee);
         setSagSekme("oee");
+      } else if (veri.tip === "cpm" && veri.cpm?.uygun) {
+        setCpmSonuc(veri.cpm);
+        setSagSekme("cpm");
+      } else if (veri.tip === "kuyruk" && veri.kuyruk) {
+        if (veri.kuyruk.lambda_hiz != null)
+          setKuyrukLambda(String(veri.kuyruk.lambda_hiz));
+        if (veri.kuyruk.mu_hiz != null)
+          setKuyrukMu(String(veri.kuyruk.mu_hiz));
+        setSagSekme("kuyruk");
       }
 
       setMesajlar([
@@ -830,10 +857,10 @@ export default function Home() {
 
         {/* Sağ: Canlı Optimizasyon & Darboğaz Paneli */}
         <aside className="w-full lg:w-[400px] border-t lg:border-t-0 lg:border-l border-slate-800/80 bg-slate-950/60 p-5 overflow-y-auto space-y-4">
-          <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setSagSekme("opt")}
-              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+              className={`flex-1 min-w-[54px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "opt"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -843,7 +870,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("eoq")}
-              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+              className={`flex-1 min-w-[46px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "eoq"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -853,7 +880,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("abc")}
-              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+              className={`flex-1 min-w-[46px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "abc"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -863,7 +890,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("hat")}
-              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+              className={`flex-1 min-w-[44px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "hat"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -873,7 +900,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("oee")}
-              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+              className={`flex-1 min-w-[46px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "oee"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -881,201 +908,201 @@ export default function Home() {
             >
               🏭 OEE
             </button>
+            <button
+              onClick={() => setSagSekme("cpm")}
+              className={`flex-1 min-w-[48px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+                sagSekme === "cpm"
+                  ? "bg-cyan-600 text-white shadow"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              ⏱️ CPM
+            </button>
+            <button
+              onClick={() => setSagSekme("kuyruk")}
+              className={`flex-1 min-w-[54px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+                sagSekme === "kuyruk"
+                  ? "bg-cyan-600 text-white shadow"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              🚶 M/M/1
+            </button>
           </div>
 
-          {sagSekme === "oee" ? (
-            !oeeSonuc ? (
+          {sagSekme === "kuyruk" ? (
+            (() => {
+              const lam = Number(kuyrukLambda);
+              const mu = Number(kuyrukMu);
+              const gecerli = lam > 0 && mu > 0;
+              const kararsiz = gecerli && lam >= mu;
+              const rho = gecerli ? lam / mu : 0;
+              const p0 = gecerli && !kararsiz ? 1 - rho : 0;
+              const lq = gecerli && !kararsiz ? (lam * lam) / (mu * (mu - lam)) : 0;
+              const l = gecerli && !kararsiz ? lam / (mu - lam) : 0;
+              const wq = gecerli && !kararsiz ? lq / lam : 0;
+              const w = gecerli && !kararsiz ? 1 / (mu - lam) : 0;
+
+              return (
+                <div className="space-y-4">
+                  <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Kuyruk Teorisi (M/M/1)
+                    </h3>
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          Geliş Hızı (λ) [Birim / Saat]
+                        </label>
+                        <input
+                          type="number"
+                          value={kuyrukLambda}
+                          onChange={(e) => setKuyrukLambda(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          Hizmet Hızı (μ) [Birim / Saat]
+                        </label>
+                        <input
+                          type="number"
+                          value={kuyrukMu}
+                          onChange={(e) => setKuyrukMu(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {!gecerli ? (
+                    <div className="text-center py-8 text-xs text-slate-500">
+                      λ ve μ için 0&apos;dan büyük değerler girin.
+                    </div>
+                  ) : kararsiz ? (
+                    <div className="bg-rose-950/50 border border-rose-500/40 rounded-2xl p-4 text-xs text-rose-200 leading-relaxed">
+                      <div className="font-bold text-rose-300 mb-1">
+                        ⚠️ Sistem Kararsız (λ ≥ μ)
+                      </div>
+                      Geliş hızı hizmet hızına eşit veya büyük olduğu için kuyruk
+                      sonsuza kadar büyür. Sunucu kapasitesini artırın.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                          Sistem Yoğunluğu (ρ = λ/μ)
+                        </div>
+                        <div className="text-3xl font-extrabold text-white mt-1">
+                          %{(rho * 100).toFixed(1)}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          Boş Kalma Olasılığı (P₀): %{(p0 * 100).toFixed(1)}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                          <div className="text-[10px] text-slate-400">
+                            Kuyrukta (Lq)
+                          </div>
+                          <div className="text-sm font-bold text-white mt-0.5">
+                            {lq.toFixed(2)} birim
+                          </div>
+                        </div>
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                          <div className="text-[10px] text-slate-400">
+                            Sistemde (L)
+                          </div>
+                          <div className="text-sm font-bold text-cyan-300 mt-0.5">
+                            {l.toFixed(2)} birim
+                          </div>
+                        </div>
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                          <div className="text-[10px] text-slate-400">
+                            Kuyruk Süresi (Wq)
+                          </div>
+                          <div className="text-sm font-bold text-amber-300 mt-0.5">
+                            {(wq * 60).toFixed(1)} dk
+                          </div>
+                        </div>
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                          <div className="text-[10px] text-slate-400">
+                            Toplam Süre (W)
+                          </div>
+                          <div className="text-sm font-bold text-emerald-300 mt-0.5">
+                            {(w * 60).toFixed(1)} dk
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()
+          ) : sagSekme === "cpm" ? (
+            !cpmSonuc ? (
               <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">🏭</div>
+                <div className="text-3xl">⏱️</div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Sohbete <em>&quot;OEE hesapla&quot;</em> yazıp vardiya süresini,
-                  duruşları, ideal çevrim süresini ve üretim adetlerini paylaş;
-                  <strong> Kullanılabilirlik, Performans, Kalite</strong> ve{" "}
-                  <strong>OEE</strong> skoru burada otomatik oluşsun.
+                  Sohbete <em>&quot;CPM analizi yap&quot;</em> yazıp görevleri,
+                  sürelerini ve öncül ilişkilerini paylaş;{" "}
+                  <strong>Proje Süresi</strong>, <strong>Kritik Yol</strong> ve{" "}
+                  <strong>Bolluk (Slack)</strong> süreleri burada otomatik oluşsun.
                 </p>
                 <button
                   onClick={() =>
                     gonder(
-                      "Bir CNC tezgahı için OEE hesapla: Planlanan üretim süresi 480 dakika, plansız duruş 45 dakika, ideal çevrim süresi 30 saniye, toplam üretim 780 adet, hatalı üretim 22 adet."
+                      "CPM analizi yap: A görevi 4 gün (öncül yok), B görevi 6 gün (öncül A), C görevi 3 gün (öncül A), D görevi 5 gün (öncül B ve C), E görevi 2 gün (öncül D)."
                     )
                   }
                   className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
                 >
-                  🏭 Örnek OEE Analizi Çalıştır
+                  ⏱️ Örnek CPM Analizi Çalıştır
                 </button>
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                    Genel Ekipman Etkinliği (OEE)
+                    Toplam Proje Süresi
                   </div>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <div className="text-3xl font-extrabold text-white">
-                      %{oeeSonuc.oee.toFixed(1)}
-                    </div>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                        oeeSonuc.oee >= oeeSonuc.dunya_standardi
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                          : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                      }`}
-                    >
-                      {oeeSonuc.oee >= oeeSonuc.dunya_standardi
-                        ? "🏆 Dünya Standardı"
-                        : `Hedef: %${oeeSonuc.dunya_standardi}`}
-                    </span>
+                  <div className="text-2xl font-extrabold text-white mt-1">
+                    {cpmSonuc.proje_suresi} birim zaman
+                  </div>
+                  <div className="text-xs font-bold text-rose-300 mt-1.5">
+                    Kritik Yol: {cpmSonuc.kritik_yol.join(" → ")}
                   </div>
                 </div>
 
-                <div className="space-y-2.5">
-                  {[
-                    { ad: "Kullanılabilirlik (Availability)", deger: oeeSonuc.kullanilabilirlik, renk: "bg-cyan-500" },
-                    { ad: "Performans (Performance)", deger: oeeSonuc.performans, renk: "bg-blue-500" },
-                    { ad: "Kalite (Quality)", deger: oeeSonuc.kalite, renk: "bg-emerald-500" },
-                  ].map((m) => (
+                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                  {cpmSonuc.gorevler.map((g) => (
                     <div
-                      key={m.ad}
-                      className="bg-slate-900 border border-slate-800 rounded-xl p-3"
+                      key={g.ad}
+                      className={`rounded-xl p-2.5 border text-xs ${
+                        g.kritik
+                          ? "bg-rose-950/30 border-rose-500/40"
+                          : "bg-slate-900 border-slate-800"
+                      }`}
                     >
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-slate-200">{m.ad}</span>
-                        <span className="font-bold text-white">%{m.deger.toFixed(1)}</span>
+                      <div className="flex justify-between font-bold">
+                        <span className={g.kritik ? "text-rose-300" : "text-white"}>
+                          {g.ad} ({g.sure}) {g.kritik ? "🔴 Kritik" : ""}
+                        </span>
+                        <span className="text-[11px] text-slate-300">
+                          Bolluk: {g.bolluk}
+                        </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full ${m.renk}`}
-                          style={{ width: `${Math.min(100, m.deger)}%` }}
-                        />
+                      <div className="text-[10px] text-slate-400 mt-1 flex justify-between">
+                        <span>ES: {g.es} · EF: {g.ef}</span>
+                        <span>LS: {g.ls} · LF: {g.lf}</span>
                       </div>
                     </div>
                   ))}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">Net Çalışma</div>
-                    <div className="text-sm font-bold text-white mt-0.5">
-                      {oeeSonuc.calisma_suresi_dk} / {oeeSonuc.planlanan_sure_dk} dk
-                    </div>
-                  </div>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">Sağlam / Toplam</div>
-                    <div className="text-sm font-bold text-emerald-300 mt-0.5">
-                      {oeeSonuc.saglam_uretim} / {oeeSonuc.toplam_uretim} adet
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
-                  <div className="font-bold text-rose-300 mb-1">
-                    🧠 En Büyük Kayıp Alanı
-                  </div>
-                  <p className="text-slate-200">
-                    En yüksek kayıp <strong>{oeeSonuc.en_buyuk_kayip}</strong> kaleminde{" "}
-                    (<strong>%{oeeSonuc.en_buyuk_kayip_orani}</strong>). İyileştirme
-                    (Kaizen / SMED / Bakım) önceliğini buraya vermelisin.
-                  </p>
                 </div>
               </div>
             )
-          ) : sagSekme === "hat" ? (
-            !hatSonuc ? (
-              <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">⚡</div>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Sohbete <em>&quot;Hat dengeleme yap&quot;</em> yazıp istasyon
-                  sürelerini ve günlük hedefi paylaş veya Excel/CSV yükle;{" "}
-                  <strong>Takt Time</strong>, <strong>Hat Verimliliği</strong>{" "}
-                  ve darboğaz istasyon burada otomatik oluşsun.
-                </p>
-                <button
-                  onClick={() =>
-                    gonder(
-                      "Hat dengeleme yap: Günlük çalışma süresi 28800 saniye, günlük hedef 360 adet. İstasyonlar: 1_Kesim 42 sn, 2_Dikis 68 sn (öncül: 1_Kesim), 3_Kalite_Kontrol 35 sn (öncül: 2_Dikis), 4_Utu 55 sn (öncül: 3_Kalite_Kontrol), 5_Paketleme 28 sn (öncül: 4_Utu)."
-                    )
-                  }
-                  className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
-                >
-                  ⚡ Örnek Hat Dengeleme Çalıştır
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                    Takt Time (Hedef Çevrim Süresi)
-                  </div>
-                  <div className="text-2xl font-extrabold text-white mt-1">
-                    {hatSonuc.takt_time} sn / adet
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    Teorik Min. İstasyon: {hatSonuc.teorik_min_istasyon} | Mevcut:{" "}
-                    {hatSonuc.istasyon_sayisi}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">
-                      Hat Verimliliği
-                    </div>
-                    <div className="text-sm font-bold text-emerald-300 mt-0.5">
-                      %{hatSonuc.hat_verimliligi}
-                    </div>
-                  </div>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">Denge Kaybı</div>
-                    <div className="text-sm font-bold text-amber-300 mt-0.5">
-                      %{hatSonuc.denge_kaybi}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {hatSonuc.istasyonlar.map((ist) => (
-                    <div
-                      key={ist.ad}
-                      className="bg-slate-900 border border-slate-800 rounded-xl p-3"
-                    >
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-slate-200">
-                          {ist.ad}
-                        </span>
-                        <span
-                          className={
-                            ist.takt_asti
-                              ? "text-rose-400 font-bold"
-                              : "text-cyan-300"
-                          }
-                        >
-                          {ist.sure} sn {ist.darbogaz ? "🔴" : ""}
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full ${
-                            ist.takt_asti ? "bg-rose-500" : "bg-cyan-500"
-                          }`}
-                          style={{ width: `${Math.min(100, ist.doluluk)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
-                  <div className="font-bold text-rose-300 mb-1">
-                    🧠 Darboğaz Yorumu
-                  </div>
-                  <p className="text-slate-200">
-                    En yavaş (darboğaz) istasyon:{" "}
-                    <strong>{hatSonuc.darbogaz_istasyon}</strong> (
-                    <strong>{hatSonuc.darbogaz_sure} sn</strong>). Tüm hattın
-                    üretim hızını bu istasyon belirler.
-                  </p>
-                </div>
-              </div>
+          ) : sagSekme === "oee" ? (
             )
           ) : sagSekme === "abc" ? (
             !abcSonuc ? (
