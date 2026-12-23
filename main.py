@@ -1,9 +1,12 @@
 import base64
 import json
+import logging
 import os
 import re
 import time
-from fastapi import FastAPI, HTTPException
+from collections import deque
+from threading import Lock
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from google import genai
@@ -15,7 +18,9 @@ app = FastAPI(title="AI Endüstri Mühendisi API")
 # Web sitesinin (frontend) bu sunucuya bağlanabilmesi için CORS izni
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["https://ai-endustri-muhendisi.vercel.app", "http://localhost:3000"],
+    # Vercel'in önizleme adresleri
+    allow_origin_regex=r"https://ai-endustri-muhendisi-[a-z0-9-]+\.vercel\.app",
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -24,6 +29,40 @@ app.add_middleware(
 # Gemini API Anahtarı (Güvenlik için ortam değişkeninden okunur)
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 default_client = genai.Client(api_key=API_KEY) if API_KEY else None
+
+
+# --- İstek sınırı ve boyut sınırı ---
+DAKIKADA_IP_SINIRI = 10
+DAKIKADA_TOPLAM_SINIR = 60  # IP taklit edilse bile kotayı korur
+MAKS_DOSYA_KARAKTER = 7_000_000  # base64, yaklaşık 5 MB dosya
+MAKS_MESAJ_KARAKTER = 200_000
+
+_istekler: dict[str, deque] = {}
+_kilit = Lock()
+
+
+def istek_siniri_kontrol(request: Request) -> None:
+    """Son 60 saniyedeki istekleri bellekte sayar (tek sunucu için yeterli)."""
+    iletilen = request.headers.get("x-forwarded-for", "")
+    ip = iletilen.split(",")[0].strip() or (request.client.host if request.client else "bilinmiyor")
+    simdi = time.monotonic()
+
+    with _kilit:
+        for anahtar in list(_istekler):
+            kuyruk = _istekler[anahtar]
+            while kuyruk and simdi - kuyruk[0] >= 60:
+                kuyruk.popleft()
+            if not kuyruk:
+                del _istekler[anahtar]
+
+        ip_sayisi = len(_istekler.get(ip, ()))
+        toplam = sum(len(k) for k in _istekler.values())
+        if ip_sayisi >= DAKIKADA_IP_SINIRI or toplam >= DAKIKADA_TOPLAM_SINIR:
+            raise HTTPException(
+                status_code=429,
+                detail="Çok fazla istek gönderildi. Lütfen bir dakika sonra tekrar deneyin.",
+            )
+        _istekler.setdefault(ip, deque()).append(simdi)
 
 
 class MesajIstegi(BaseModel):
@@ -485,7 +524,7 @@ def ana_sayfa():
 
 
 @app.post("/api/analiz")
-def analiz_et(istek: MesajIstegi):
+def analiz_et(istek: MesajIstegi, request: Request):
     sistem_talimati = """
     Sen Claude gibi adım adım düşünen, kıdemli bir Endüstri Mühendisi yapay zeka asistanısın.
     Önceki sohbet geçmişini dikkate al! Eğer kullanıcı "peki tişört kârı 150 olursa?" gibi
@@ -584,6 +623,12 @@ def analiz_et(istek: MesajIstegi):
     }
     """
 
+    istek_siniri_kontrol(request)
+    if len(istek.dosya_base64 or "") > MAKS_DOSYA_KARAKTER:
+        raise HTTPException(status_code=413, detail="Dosya çok büyük. En fazla yaklaşık 5 MB yükleyebilirsiniz.")
+    if len(istek.mesaj) > MAKS_MESAJ_KARAKTER:
+        raise HTTPException(status_code=413, detail="Mesaj veya tablo çok uzun. Lütfen daha küçük bir veri gönderin.")
+
     try:
         aktif_client = (
             genai.Client(api_key=istek.kullanici_api_key.strip())
@@ -657,7 +702,11 @@ def analiz_et(istek: MesajIstegi):
                     status_code=503,
                     detail="Model şu an yoğun, lütfen birkaç saniye sonra tekrar deneyin.",
                 )
-            raise RuntimeError("Yapay zeka servisinden yanıt alınamadı. Lütfen tekrar deneyin.")
+            if "API_KEY_INVALID" in hata_str or "API key not valid" in hata_str:
+                # Arayüz bu kodu görünce API anahtarı penceresini açar
+                raise HTTPException(status_code=401, detail="API_KEY_INVALID")
+            logging.error("Gemini hatası: %s", hata_str)
+            raise HTTPException(status_code=502, detail="Yapay zeka servisinden yanıt alınamadı. Lütfen tekrar deneyin.")
 
         temiz_metin = response.text.strip()
         if temiz_metin.startswith("```"):
@@ -730,5 +779,6 @@ def analiz_et(istek: MesajIstegi):
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logging.exception("Analiz sırasında beklenmeyen hata")
+        raise HTTPException(status_code=500, detail="Bir şeyler ters gitti. Lütfen tekrar deneyin.")
