@@ -37,8 +37,8 @@ class MesajIstegi(BaseModel):
 
 def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep: dict) -> dict:
     """
-    Saf Python (Branch & Bound / DFS) ile Tam Sayı Programlama (MIP) çözümü.
-    ortools gerektirmeden %100 kesin maksimum kârı ve üretim adetlerini bulur.
+    Tam Sayı Programlama (MIP) çözümü.
+    PuLP kuruluysa CBC çözücüsü ile, değilse dinamik üst sınırlı saf Python (DFS) ile çözer.
     """
     urun_adlari = list(urunler.keys())
     makine_adlari = list(makineler.keys())
@@ -48,13 +48,47 @@ def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep:
     karlar = [float(urunler[u]) for u in urun_adlari]
     kapasiteler = [float(makineler[m]) for m in makine_adlari]
 
+    # Önce PuLP varsa onunla hızlı ve kesin çöz (büyük problemlerde ve 200+ değerlerde ideal)
+    try:
+        import pulp
+        m = pulp.LpProblem("uretim", pulp.LpMaximize)
+        x = {
+            u: pulp.LpVariable(
+                f"x{i}",
+                lowBound=0,
+                upBound=float(talep[u]) if (talep and u in talep and talep[u] is not None) else None,
+                cat="Integer",
+            )
+            for i, u in enumerate(urun_adlari)
+        }
+        m += pulp.lpSum(float(urunler[u]) * x[u] for u in urun_adlari)
+        for mak, kap in makineler.items():
+            m += pulp.lpSum(float(sure_matrisi.get(mak, {}).get(u, 0)) * x[u] for u in urun_adlari) <= float(kap)
+        durum = m.solve(pulp.PULP_CBC_CMD(msg=False))
+        if pulp.LpStatus[durum] != "Optimal":
+            return {"uygun": False, "hata": f"Optimal çözüm bulunamadı ({pulp.LpStatus[durum]})."}
+        en_iyi_cozum = [int(round(pulp.value(x[u]) or 0)) for u in urun_adlari]
+        en_iyi_kar = float(pulp.value(m.objective) or 0)
+        uretim_plani = {
+            u: {"adet": en_iyi_cozum[i], "birim_kar": karlar[i]}
+            for i, u in enumerate(urun_adlari)
+        }
+        return {"uygun": True, "max_kar": round(en_iyi_kar, 2), "uretim_plani": uretim_plani, "cozum": en_iyi_cozum}
+    except ImportError:
+        pass
+
+    # PuLP kurulu değilse sabit 200 sınırı OLMADAN makine kapasitesine göre dinamik üst sınır hesapla
     ust_sinirlar = []
     for u in urun_adlari:
-        bound = int(talep[u]) if (talep and u in talep and talep[u] is not None) else 200
+        has_talep = talep and u in talep and talep[u] is not None
+        bound = int(talep[u]) if has_talep else None
         for m, kap in zip(makine_adlari, kapasiteler):
             sure = float(sure_matrisi.get(m, {}).get(u, 0))
             if sure > 0:
-                bound = min(bound, int(kap // sure))
+                kap_bound = int((kap + 1e-9) // sure)
+                bound = kap_bound if bound is None else min(bound, kap_bound)
+        if bound is None:
+            bound = 0
         ust_sinirlar.append(max(0, bound))
 
     en_iyi_kar = -1.0
@@ -314,6 +348,11 @@ def oee_hesapla(veri: dict) -> dict:
     # Performans teorik olarak %100'ü aşabilir ama OEE raporlamasında genelde %100 ile sınırlanır
     perf_sinirli = min(100.0, performans)
     oee = (kullanilabilirlik / 100) * (perf_sinirli / 100) * (kalite / 100) * 100
+    uyarilar = []
+    if performans > 100.0:
+        uyarilar.append(
+            f"Ham performans %{round(performans, 1)} hesaplandı ve raporlama için %100 ile sınırlandı. İdeal çevrim süresini kontrol edin."
+        )
 
     kayip_listesi = [
         {"ad": "Kullanılabilirlik (Duruşlar)", "kayip": round(100 - kullanilabilirlik, 1)},
@@ -338,6 +377,7 @@ def oee_hesapla(veri: dict) -> dict:
         "dunya_standardi": 85.0,
         "en_buyuk_kayip": en_buyuk_kayip["ad"],
         "en_buyuk_kayip_orani": en_buyuk_kayip["kayip"],
+        "uyarilar": uyarilar,
     }
 
 
@@ -367,7 +407,13 @@ def cpm_hesapla(veri: dict) -> dict:
     if not gorevler:
         return {"uygun": False, "hata": "Geçerli görev bulunamadı."}
 
+    uyarilar = []
     for ad, info in gorevler.items():
+        tanimsiz_onculler = [o for o in info["onculler"] if o not in gorevler]
+        if tanimsiz_onculler:
+            uyarilar.append(
+                f"'{ad}' görevinde tanımsız öncül yok sayıldı: {', '.join(tanimsiz_onculler)}"
+            )
         gecerli_onculler = [o for o in info["onculler"] if o in gorevler]
         info["onculler"] = gecerli_onculler
         for o in gecerli_onculler:
@@ -424,6 +470,7 @@ def cpm_hesapla(veri: dict) -> dict:
         "proje_suresi": round(proje_suresi, 2),
         "kritik_yol": kritik_yol,
         "gorevler": sonuc_listesi,
+        "uyarilar": uyarilar,
     }
 
 
@@ -603,7 +650,13 @@ def analiz_et(istek: MesajIstegi):
                 break
 
         if response is None or not response.text:
-            raise RuntimeError(f"Gemini yanıt üretemedi: {son_hata}")
+            hata_str = str(son_hata or "")
+            if "503" in hata_str or "429" in hata_str or "UNAVAILABLE" in hata_str:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Model şu an yoğun, lütfen birkaç saniye sonra tekrar deneyin.",
+                )
+            raise RuntimeError("Yapay zeka servisinden yanıt alınamadı. Lütfen tekrar deneyin.")
 
         temiz_metin = response.text.strip()
         if temiz_metin.startswith("```"):
