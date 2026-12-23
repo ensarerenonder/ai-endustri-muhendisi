@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import * as XLSX from "xlsx";
+import SenaryoPaneli from "./SenaryoPaneli";
 
 type Mesaj = {
   rol: "user" | "bot";
@@ -2333,6 +2334,15 @@ export default function Home() {
                     artar!
                   </p>
                 </div>
+              )}
+
+              {sonuc.okunan_veriler && (
+                <SenaryoPaneli
+                  key={JSON.stringify(sonuc.okunan_veriler)}
+                  apiUrl={API_URL}
+                  veriler={sonuc.okunan_veriler}
+                  ilkKar={sonuc.max_kar}
+                />
               )}
 
               <div className="flex gap-2 pt-2">
