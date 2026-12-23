@@ -39,6 +39,9 @@ type SohbetKaydi = {
   guncelleme: number;
 };
 
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "https://ai-endustri-muhendisi.onrender.com";
+
 const VARSAYILAN_MESAJ: Mesaj = {
   rol: "bot",
   icerik:
@@ -68,6 +71,7 @@ export default function Home() {
     mimeTipi: string;
     ad: string;
   } | null>(null);
+  const [surukleniyor, setSurukleniyor] = useState(false);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -90,6 +94,10 @@ export default function Home() {
     } catch {}
     setAktifSohbetId(String(Date.now()));
   }, []);
+
+  useEffect(() => {
+    sohbetSonuRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [mesajlar, yukleniyor]);
 
   useEffect(() => {
     if (!aktifSohbetId) return;
@@ -137,6 +145,7 @@ export default function Home() {
     ]);
     setSonuc(null);
     setSonGorsel(null);
+    setBekleyenDosya(null);
     setGecmisPanelAcik(false);
   }
 
@@ -145,132 +154,106 @@ export default function Home() {
     setMesajlar(kayit.mesajlar);
     setSonuc(kayit.sonuc);
     setSonGorsel(null);
+    setBekleyenDosya(null);
     setGecmisPanelAcik(false);
   }
 
   function sohbetSil(id: string, e: React.MouseEvent) {
     e.stopPropagation();
     setSohbetler((prev) => {
-      const kalan = prev.filter((s) => s.id !== id);
+      const guncel = prev.filter((s) => s.id !== id);
       try {
-        localStorage.setItem("ai_endustri_sohbetler", JSON.stringify(kalan));
+        localStorage.setItem("ai_endustri_sohbetler", JSON.stringify(guncel));
       } catch {}
-      return kalan;
+      return guncel;
     });
     if (id === aktifSohbetId) {
       yeniSohbetBaslat();
     }
   }
 
-  async function gonder(
-    ozelMetin?: string,
-    dosya?: {
-      base64?: string;
-      mimeTipi?: string;
-      ad: string;
-      onizlemeUrl?: string;
-      metinIcerik?: string;
-    }
-  ) {
-    const aktifDosya = dosya ?? bekleyenDosya;
-    const hamMetin = (ozelMetin ?? girdi).trim();
-    if ((!hamMetin && !aktifDosya) || yukleniyor) return;
+  async function gonder(hazirMesaj?: string) {
+    const kullaniciMetni = (hazirMesaj ?? girdi).trim();
+    const aktifDosya = bekleyenDosya;
 
-    let metin = hamMetin;
-    if (aktifDosya?.metinIcerik) {
-      const baslik = hamMetin || `"${aktifDosya.ad}" dosyası verilerini incele ve uygunsa en kârlı üretim planı ile darboğaz analizini çıkar:`;
-      metin = `${baslik}\n\n${aktifDosya.metinIcerik}`;
-    } else if (!metin && aktifDosya) {
-      metin = `"${aktifDosya.ad}" dosyasını incele. İçinde üretim optimizasyonu problemi veya tablo varsa en kârlı üretim planı ile darboğaz analizini çıkar; yoksa içeriği özetle ve açıkla.`;
-    }
+    if (!kullaniciMetni && !aktifDosya) return;
+    if (yukleniyor) return;
 
-    if (!ozelMetin) setGirdi("");
-    if (!dosya && bekleyenDosya) setBekleyenDosya(null);
+    const gorunenMesaj =
+      kullaniciMetni ||
+      (aktifDosya ? `${aktifDosya.ad} dosyasını incele ve analiz et.` : "");
 
-    // Eğer bu mesajda yeni bir görsel/PDF varsa hafızada tut ki takip sorularında da Gemini görebilsin
-    const gonderilecekBase64 = aktifDosya?.base64 ?? sonGorsel?.base64 ?? null;
-    const gonderilecekMime = aktifDosya?.mimeTipi ?? sonGorsel?.mimeTipi ?? null;
-    const gonderilecekAd = aktifDosya?.ad ?? sonGorsel?.ad ?? null;
-    if (aktifDosya?.base64 && aktifDosya?.mimeTipi) {
+    const yeniKullaniciMesaji: Mesaj = {
+      rol: "user",
+      icerik: gorunenMesaj,
+      dosyaOnizleme: aktifDosya?.onizlemeUrl,
+      dosyaAdi: aktifDosya?.ad,
+    };
+
+    const guncelGecmis = [...mesajlar, yeniKullaniciMesaji];
+    setMesajlar(guncelGecmis);
+    setGirdi("");
+    setBekleyenDosya(null);
+    setYukleniyor(true);
+
+    // Takip mesajları için görseli hafızada tut
+    let gonderilecekBase64 = aktifDosya?.base64;
+    let gonderilecekTip = aktifDosya?.mimeTipi;
+    let gonderilecekAd = aktifDosya?.ad;
+
+    if (aktifDosya?.base64 && aktifDosya.mimeTipi) {
       setSonGorsel({
         base64: aktifDosya.base64,
         mimeTipi: aktifDosya.mimeTipi,
         ad: aktifDosya.ad,
       });
+    } else if (!aktifDosya && sonGorsel) {
+      gonderilecekBase64 = sonGorsel.base64;
+      gonderilecekTip = sonGorsel.mimeTipi;
+      gonderilecekAd = sonGorsel.ad;
     }
 
-    setMesajlar((prev) => [
-      ...prev,
-      {
-        rol: "user",
-        icerik: hamMetin || (aktifDosya ? `"${aktifDosya.ad}" dosyasını incele.` : metin),
-        dosyaOnizleme: aktifDosya?.onizlemeUrl,
-        dosyaAdi: aktifDosya?.ad,
-      },
-    ]);
-    setYukleniyor(true);
+    let apiMesajMetni = gorunenMesaj;
+    if (aktifDosya?.metinIcerik) {
+      apiMesajMetni += `\n\n[${aktifDosya.ad} içeriği]:\n${aktifDosya.metinIcerik}`;
+    }
 
     try {
-      const apiUrl =
-        process.env.NEXT_PUBLIC_API_URL ||
-        "https://ai-endustri-muhendisi.onrender.com";
-
-      const res = await fetch(`${apiUrl}/api/analiz`, {
+      const yanit = await fetch(`${API_URL}/api/analiz`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mesaj: metin,
-          gecmis: mesajlar.slice(-8),
-          dosya_base64: gonderilecekBase64,
-          dosya_tipi: gonderilecekMime,
-          dosya_adi: gonderilecekAd,
+          mesaj: apiMesajMetni,
+          gecmis: mesajlar.map(({ rol, icerik }) => ({ rol, icerik })),
+          dosya_base64: gonderilecekBase64 || null,
+          dosya_tipi: gonderilecekTip || null,
+          dosya_adi: gonderilecekAd || null,
           kullanici_api_key: kullaniciApiKey.trim() || null,
         }),
       });
 
-      if (!res.ok) {
-        let hataDetay = `HTTP ${res.status}`;
-        try {
-          const errJson = await res.json();
-          if (errJson?.detail) hataDetay = errJson.detail;
-        } catch {}
-        throw new Error(hataDetay);
+      const veri = await yanit.json();
+
+      if (!yanit.ok) {
+        throw new Error(veri?.detail || `HTTP ${yanit.status}`);
       }
 
-      const data = await res.json();
-
-      if (data.tip === "optimizasyon" && data.sonuc) {
-        if (data.sonuc.uygun) {
-          setSonuc(data.sonuc);
-          setMesajlar((prev) => [
-            ...prev,
-            {
-              rol: "bot",
-              icerik: `${data.yanit}\n\n💰 Maksimum Kâr: ${data.sonuc.max_kar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL\nDetaylı üretim planı ve darboğaz analizi sağdaki panelde güncellendi.`,
-            },
-          ]);
-        } else {
-          setMesajlar((prev) => [
-            ...prev,
-            {
-              rol: "bot",
-              icerik: `⚠️ ${data.sonuc.hata || "Uygun çözüm bulunamadı."}`,
-            },
-          ]);
-        }
-      } else {
-        setMesajlar((prev) => [
-          ...prev,
-          { rol: "bot", icerik: data.yanit || "Yanıt üretilemedi." },
-        ]);
+      if (veri.tip === "optimizasyon" && veri.sonuc) {
+        setSonuc(veri.sonuc);
       }
-    } catch (err: any) {
+
+      setMesajlar([
+        ...guncelGecmis,
+        { rol: "bot", icerik: veri.yanit || "Yanıt alındı." },
+      ]);
+    } catch (err) {
+      const hataMesaji = err instanceof Error ? err.message : String(err);
       console.error(err);
-      setMesajlar((prev) => [
-        ...prev,
+      setMesajlar([
+        ...guncelGecmis,
         {
           rol: "bot",
-          icerik: `⚠️ Sunucu hatası: ${err?.message || "Bağlantı kurulamadı. Render sunucusunu kontrol edin."}`,
+          icerik: `⚠️ Sunucu hatası: ${hataMesaji}`,
         },
       ]);
     } finally {
@@ -278,9 +261,7 @@ export default function Home() {
     }
   }
 
-  async function dosyaYukle(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function dosyayiIsle(file: File) {
     const ad = file.name;
     const alt = ad.toLowerCase();
 
@@ -300,7 +281,8 @@ export default function Home() {
           const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
           setBekleyenDosya({
             base64,
-            mimeTipi: file.type || (alt.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+            mimeTipi:
+              file.type || (alt.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
             ad,
             onizlemeUrl: file.type.startsWith("image/") ? dataUrl : undefined,
           });
@@ -318,8 +300,29 @@ export default function Home() {
       }
     } catch (err) {
       console.error("Dosya okuma hatası:", err);
-    } finally {
-      e.target.value = "";
+    }
+  }
+
+  async function dosyaYukle(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await dosyayiIsle(file);
+    e.target.value = "";
+  }
+
+  function surukleUzerinde(e: React.DragEvent<HTMLElement>) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!surukleniyor) setSurukleniyor(true);
+  }
+
+  function surukleBirakildi(e: React.DragEvent<HTMLElement>) {
+    e.preventDefault();
+    e.stopPropagation();
+    setSurukleniyor(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      dosyayiIsle(file);
     }
   }
 
@@ -532,7 +535,26 @@ export default function Home() {
         )}
 
         {/* Sol: Sohbet Alanı */}
-        <main className="flex-1 flex flex-col overflow-hidden">
+        <main
+          onDragOver={surukleUzerinde}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            if (e.currentTarget === e.target) setSurukleniyor(false);
+          }}
+          onDrop={surukleBirakildi}
+          className="flex-1 flex flex-col overflow-hidden relative"
+        >
+          {surukleniyor && (
+            <div className="absolute inset-0 z-30 bg-slate-950/85 border-2 border-dashed border-cyan-400 m-3 rounded-2xl flex flex-col items-center justify-center gap-2 pointer-events-none">
+              <div className="text-4xl">📂</div>
+              <div className="text-sm font-bold text-cyan-300">
+                Dosyayı buraya bırak
+              </div>
+              <div className="text-xs text-slate-400">
+                Görsel (JPG/PNG), PDF, Excel, CSV veya TXT
+              </div>
+            </div>
+          )}
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             {mesajlar.map((m, idx) => (
               <div
