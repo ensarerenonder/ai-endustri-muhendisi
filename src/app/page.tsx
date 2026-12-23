@@ -278,6 +278,101 @@ export default function Home() {
     }
   }
 
+  async function dosyaYukle(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ad = file.name;
+    const alt = ad.toLowerCase();
+
+    try {
+      if (
+        file.type.startsWith("image/") ||
+        file.type === "application/pdf" ||
+        alt.endsWith(".pdf") ||
+        alt.endsWith(".png") ||
+        alt.endsWith(".jpg") ||
+        alt.endsWith(".jpeg") ||
+        alt.endsWith(".webp")
+      ) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+          setBekleyenDosya({
+            base64,
+            mimeTipi: file.type || (alt.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+            ad,
+            onizlemeUrl: file.type.startsWith("image/") ? dataUrl : undefined,
+          });
+        };
+        reader.readAsDataURL(file);
+      } else if (alt.endsWith(".xlsx") || alt.endsWith(".xls")) {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: "array" });
+        const ilkSayfa = wb.Sheets[wb.SheetNames[0]];
+        const csv = XLSX.utils.sheet_to_csv(ilkSayfa);
+        setBekleyenDosya({ ad, metinIcerik: csv });
+      } else {
+        const metin = await file.text();
+        setBekleyenDosya({ ad, metinIcerik: metin });
+      }
+    } catch (err) {
+      console.error("Dosya okuma hatası:", err);
+    } finally {
+      e.target.value = "";
+    }
+  }
+
+  function raporuKopyala() {
+    if (!sonuc) return;
+    const satirlar: string[] = [
+      "AI Endüstri Mühendisi — Optimizasyon Raporu",
+      `Maksimum Toplam Kâr: ${sonuc.max_kar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL`,
+      "",
+      "Önerilen Üretim Planı:",
+      ...Object.entries(sonuc.uretim_plani).map(
+        ([urun, info]) =>
+          `- ${urun}: ${info.adet} adet (Birim Kâr: ${info.birim_kar.toLocaleString("tr-TR")} TL)`
+      ),
+      "",
+      "Makine Kullanım & Darboğaz:",
+      ...sonuc.makine_raporu.map(
+        (m) =>
+          `- ${m.makine}: ${m.kullanilan} / ${m.kapasite} saat (%${m.oran.toFixed(1)})${m.darbogaz ? " [DARBOĞAZ]" : ""}`
+      ),
+    ];
+    if (sonuc.darbogazlar?.length > 0) {
+      satirlar.push(
+        "",
+        `En Kritik Darboğaz: ${sonuc.darbogazlar[0].makine} (+1 saat = +${sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL)`
+      );
+    }
+    navigator.clipboard.writeText(satirlar.join("\n"));
+    setKopyalandi(true);
+    setTimeout(() => setKopyalandi(false), 2000);
+  }
+
+  function excelIndir() {
+    if (!sonuc) return;
+    const wb = XLSX.utils.book_new();
+    const planVerisi = Object.entries(sonuc.uretim_plani).map(([urun, info]) => ({
+      Ürün: urun,
+      "Önerilen Adet": info.adet,
+      "Birim Kâr (TL)": info.birim_kar,
+      "Toplam Kâr (TL)": info.adet * info.birim_kar,
+    }));
+    const makineVerisi = sonuc.makine_raporu.map((m) => ({
+      Makine: m.makine,
+      "Kullanılan (Saat)": m.kullanilan,
+      "Kapasite (Saat)": m.kapasite,
+      "Doluluk (%)": m.oran,
+      Darboğaz: m.darbogaz ? "EVET" : "HAYIR",
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planVerisi), "Üretim Planı");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(makineVerisi), "Makine Analizi");
+    XLSX.writeFile(wb, "optimizasyon_raporu.xlsx");
+  }
+
   return (
     <div className="min-h-screen h-screen bg-[#060911] text-slate-100 flex flex-col overflow-hidden">
       {/* Üst Başlık */}
