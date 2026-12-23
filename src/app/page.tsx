@@ -6,6 +6,8 @@ import * as XLSX from "xlsx";
 type Mesaj = {
   rol: "user" | "bot";
   icerik: string;
+  dosyaOnizleme?: string;
+  dosyaAdi?: string;
 };
 
 type MakineRaporu = {
@@ -133,7 +135,12 @@ export default function Home() {
         }
         gonder(
           `"${file.name}" dosyasını incele. İçinde üretim optimizasyonu problemi veya tablo varsa en kârlı üretim planı ile darboğaz analizini çıkar; yoksa içeriği özetle ve açıkla.`,
-          { base64, mimeTipi, ad: file.name }
+          {
+            base64,
+            mimeTipi,
+            ad: file.name,
+            onizlemeUrl: isGorsel ? dataUrl : undefined,
+          }
         );
         e.target.value = "";
         return;
@@ -168,13 +175,26 @@ export default function Home() {
 
   async function gonder(
     ozelMetin?: string,
-    dosya?: { base64: string; mimeTipi: string; ad: string }
+    dosya?: {
+      base64: string;
+      mimeTipi: string;
+      ad: string;
+      onizlemeUrl?: string;
+    }
   ) {
     const metin = (ozelMetin ?? girdi).trim();
     if (!metin || yukleniyor) return;
 
     if (!ozelMetin) setGirdi("");
-    setMesajlar((prev) => [...prev, { rol: "user", icerik: metin }]);
+    setMesajlar((prev) => [
+      ...prev,
+      {
+        rol: "user",
+        icerik: metin,
+        dosyaOnizleme: dosya?.onizlemeUrl,
+        dosyaAdi: dosya?.ad,
+      },
+    ]);
     setYukleniyor(true);
 
     try {
@@ -384,6 +404,15 @@ export default function Home() {
                       : "bg-slate-900/80 border border-slate-800 text-slate-200 rounded-tl-sm"
                   }`}
                 >
+                  {m.dosyaOnizleme && (
+                    <div className="mb-2">
+                      <img
+                        src={m.dosyaOnizleme}
+                        alt={m.dosyaAdi || "Yüklenen görsel"}
+                        className="max-w-[240px] max-h-48 rounded-xl border border-white/20 object-cover shadow-md"
+                      />
+                    </div>
+                  )}
                   {m.icerik}
                 </div>
                 {m.rol === "user" && (
