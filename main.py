@@ -200,7 +200,9 @@ def analiz_et(istek: MesajIstegi):
 
         model_adaylari = [
             os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            "gemini-2.0-flash",
             "gemini-2.5-flash-lite",
+            "gemini-2.0-flash-lite",
             "gemini-3.5-flash-lite",
         ]
         response = None
@@ -224,7 +226,13 @@ def analiz_et(istek: MesajIstegi):
         if response is None or not response.text:
             raise RuntimeError(f"Gemini yanıt üretemedi: {son_hata}")
 
-        veri = json.loads(response.text)
+        ham_metin = response.text.strip()
+        if ham_metin.startswith("```"):
+            ham_metin = ham_metin.strip("`")
+            if ham_metin.lower().startswith("json"):
+                ham_metin = ham_metin[4:].strip()
+
+        veri = json.loads(ham_metin)
 
         if veri.get("tip") == "optimizasyon" and veri.get("model"):
             sonuc = or_tools_coz(veri["model"])
