@@ -657,6 +657,12 @@ export default function Home() {
       [...mesajlar].reverse().find((m) => m.rol === "bot")?.icerik ||
       "Analiz özeti bulunmuyor.";
 
+    const barHtml = (etiket: string, yuzde: number, renk: string, sagYazi?: string) => `
+      <div class="bar-row">
+        <div class="bar-label"><span><strong>${etiket}</strong></span><span>${sagYazi ?? `%${yuzde.toFixed(1)}`}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, yuzde))}%;background:${renk};"></div></div>
+      </div>`;
+
     let icerikHtml = "";
 
     if (sagSekme === "opt" && sonuc) {
@@ -676,18 +682,10 @@ export default function Home() {
         <div class="kpi">Maksimum Toplam Kâr: <strong>${sonuc.max_kar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL</strong></div>
         <h3>Önerilen Üretim Planı</h3>
         <table><thead><tr><th>Ürün</th><th>Adet</th><th>Birim Kâr</th><th>Toplam Kâr</th></tr></thead><tbody>${planSatirlari}</tbody></table>
-        <h3>Makine Kullanım & Darboğaz Analizi</h3>
+        <h3>Makine Kullanım &amp; Darboğaz Analizi</h3>
         <table><thead><tr><th>Makine</th><th>Kullanım / Kapasite</th><th>Doluluk</th><th>Durum</th></tr></thead><tbody>${makineSatirlari}</tbody></table>
         <div class="chart-box">
-          ${sonuc.makine_raporu
-            .map(
-              (m) => `
-            <div class="bar-row">
-              <div class="bar-label"><span>${m.makine}</span><span>%${m.oran.toFixed(1)}</span></div>
-              <div class="bar-track"><div class="bar-fill ${m.darbogaz ? "fill-red" : "fill-green"}" style="width:${Math.min(100, m.oran)}%"></div></div>
-            </div>`
-            )
-            .join("")}
+          ${sonuc.makine_raporu.map((m) => barHtml(m.makine, m.oran, m.darbogaz ? "#e11d48" : "#059669")).join("")}
         </div>
       `;
     } else if (sagSekme === "abc" && abcSonuc) {
@@ -697,10 +695,44 @@ export default function Home() {
             `<tr><td>${k.ad}</td><td>${k.yillik_deger.toLocaleString("tr-TR")} TL</td><td>%${k.yuzde}</td><td>%${k.kumulatif}</td><td><strong>${k.sinif}</strong></td></tr>`
         )
         .join("");
+      const maxDeger = Math.max(...abcSonuc.kalemler.slice(0, 12).map((k) => k.yillik_deger), 1);
+      const grafik = abcSonuc.kalemler
+        .slice(0, 12)
+        .map((k) => {
+          const renk = k.sinif === "A" ? "#e11d48" : k.sinif === "B" ? "#d97706" : "#059669";
+          return barHtml(`${k.ad} (${k.sinif})`, (k.yillik_deger / maxDeger) * 100, renk, `Küm: %${k.kumulatif}`);
+        })
+        .join("");
       icerikHtml = `
         <div class="kpi">Toplam Yıllık Stok Değeri: <strong>${abcSonuc.toplam_deger.toLocaleString("tr-TR")} TL</strong></div>
         <h3>ABC Envanter Sınıflandırması (Pareto)</h3>
         <table><thead><tr><th>Ürün</th><th>Yıllık Değer</th><th>Pay</th><th>Kümülatif</th><th>Sınıf</th></tr></thead><tbody>${satirlar}</tbody></table>
+        <h3>Pareto Değer Dağılımı</h3>
+        <div class="chart-box">${grafik}</div>
+      `;
+    } else if (sagSekme === "eoq") {
+      const D = Number(eoqTalep);
+      const S = Number(eoqSiparisMaliyeti);
+      const H = Number(eoqTutmaMaliyeti);
+      const L = Number(eoqTedarikGun);
+      const qStar = D > 0 && S > 0 && H > 0 ? Math.sqrt((2 * D * S) / H) : 0;
+      const siparisM = qStar > 0 ? (D / qStar) * S : 0;
+      const tutmaM = qStar > 0 ? (qStar / 2) * H : 0;
+      const toplamM = siparisM + tutmaM || 1;
+      const rop = D > 0 && L >= 0 ? (D / 365) * L : 0;
+      icerikHtml = `
+        <div class="kpi">Optimal Sipariş (Q*): <strong>${Math.round(qStar).toLocaleString("tr-TR")} adet</strong> | ROP: <strong>${Math.ceil(rop).toLocaleString("tr-TR")} adet</strong></div>
+        <table><thead><tr><th>Parametre / Sonuç</th><th>Değer</th></tr></thead><tbody>
+          <tr><td>Yıllık Talep (D)</td><td>${D.toLocaleString("tr-TR")} adet</td></tr>
+          <tr><td>Yıllık Sipariş Maliyeti</td><td>${siparisM.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL</td></tr>
+          <tr><td>Yıllık Elde Tutma Maliyeti</td><td>${tutmaM.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL</td></tr>
+          <tr><td>Toplam Stok Maliyeti</td><td>${(siparisM + tutmaM).toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL</td></tr>
+        </tbody></table>
+        <h3>EOQ Maliyet Dengesi</h3>
+        <div class="chart-box">
+          ${barHtml("Sipariş Maliyeti", (siparisM / toplamM) * 100, "#0284c7", `%${((siparisM / toplamM) * 100).toFixed(1)}`)}
+          ${barHtml("Elde Tutma Maliyeti", (tutmaM / toplamM) * 100, "#059669", `%${((tutmaM / toplamM) * 100).toFixed(1)}`)}
+        </div>
       `;
     } else if (sagSekme === "hat" && hatSonuc) {
       const satirlar = hatSonuc.istasyonlar
@@ -709,10 +741,27 @@ export default function Home() {
             `<tr><td>${i.ad}</td><td>${i.sure} sn</td><td>%${i.doluluk}</td><td>${i.darbogaz ? "DARBOĞAZ" : i.takt_asti ? "Takt Aştı" : "Normal"}</td></tr>`
         )
         .join("");
+      const maxSure = Math.max(hatSonuc.takt_time, ...hatSonuc.istasyonlar.map((i) => i.sure), 1);
+      const taktPos = Math.min(100, (hatSonuc.takt_time / maxSure) * 100);
+      const grafik = hatSonuc.istasyonlar
+        .map((i) => {
+          const renk = i.darbogaz ? "#e11d48" : i.takt_asti ? "#d97706" : "#0284c7";
+          return `
+            <div class="bar-row">
+              <div class="bar-label"><span><strong>${i.ad}</strong></span><span>${i.sure} sn</span></div>
+              <div class="bar-track" style="position:relative;">
+                <div class="bar-fill" style="width:${(i.sure / maxSure) * 100}%;background:${renk};"></div>
+                <div style="position:absolute;left:${taktPos}%;top:0;bottom:0;border-left:2px dashed #dc2626;"></div>
+              </div>
+            </div>`;
+        })
+        .join("");
       icerikHtml = `
         <div class="kpi">Takt Time: <strong>${hatSonuc.takt_time} sn/birim</strong> | Hat Verimliliği: <strong>%${hatSonuc.hat_verimliligi}</strong></div>
         <h3>İstasyon Süreleri</h3>
         <table><thead><tr><th>İstasyon</th><th>Süre</th><th>Doluluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
+        <h3>İstasyon Süreleri vs Takt Time (${hatSonuc.takt_time} sn)</h3>
+        <div class="chart-box">${grafik}</div>
       `;
     } else if (sagSekme === "oee" && oeeSonuc) {
       icerikHtml = `
@@ -723,9 +772,10 @@ export default function Home() {
           <tr><td>Kalite (Quality)</td><td>%${oeeSonuc.kalite}</td></tr>
         </tbody></table>
         <div class="chart-box">
-          <div class="bar-row"><div class="bar-label"><span>Kullanılabilirlik</span><span>%${oeeSonuc.kullanilabilirlik}</span></div><div class="bar-track"><div class="bar-fill fill-blue" style="width:${Math.min(100, oeeSonuc.kullanilabilirlik)}%"></div></div></div>
-          <div class="bar-row"><div class="bar-label"><span>Performans</span><span>%${oeeSonuc.performans}</span></div><div class="bar-track"><div class="bar-fill fill-amber" style="width:${Math.min(100, oeeSonuc.performans)}%"></div></div></div>
-          <div class="bar-row"><div class="bar-label"><span>Kalite</span><span>%${oeeSonuc.kalite}</span></div><div class="bar-track"><div class="bar-fill fill-green" style="width:${Math.min(100, oeeSonuc.kalite)}%"></div></div></div>
+          ${barHtml("Kullanılabilirlik", oeeSonuc.kullanilabilirlik, "#0284c7")}
+          ${barHtml("Performans", oeeSonuc.performans, "#d97706")}
+          ${barHtml("Kalite", oeeSonuc.kalite, "#059669")}
+          ${barHtml("Toplam OEE", oeeSonuc.oee, oeeSonuc.oee >= 85 ? "#059669" : "#e11d48")}
         </div>
         <p><strong>En Büyük Kayıp Alanı:</strong> ${oeeSonuc.en_buyuk_kayip} (%${oeeSonuc.en_buyuk_kayip_orani})</p>
       `;
@@ -754,6 +804,19 @@ export default function Home() {
         <table><thead><tr><th>Görev</th><th>Süre</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Bolluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
         <h3>Gantt Zaman Çizelgesi</h3>
         <div class="chart-box">${ganttHtml}</div>
+      `;
+    } else if (sagSekme === "kuyruk") {
+      const lam = Number(kuyrukLambda);
+      const mu = Number(kuyrukMu);
+      const rho = lam > 0 && mu > 0 ? Math.min(1, lam / mu) : 0;
+      const p0 = Math.max(0, 1 - rho);
+      icerikHtml = `
+        <div class="kpi">Geliş Hızı (λ): <strong>${lam}/sa</strong> | Hizmet Hızı (μ): <strong>${mu}/sa</strong> | Yoğunluk (ρ): <strong>%${(rho * 100).toFixed(1)}</strong></div>
+        <h3>M/M/1 Sistem Yoğunluğu &amp; Boş Kalma Olasılığı</h3>
+        <div class="chart-box">
+          ${barHtml("Sistem Yoğunluğu (ρ)", rho * 100, rho >= 0.9 ? "#e11d48" : rho >= 0.7 ? "#d97706" : "#059669")}
+          ${barHtml("Boş Kalma Olasılığı (P₀)", p0 * 100, "#0284c7")}
+        </div>
       `;
     } else {
       icerikHtml = `<p class="note">Bu rapor aktif modül (<strong>${sagSekme.toUpperCase()}</strong>) ve son mühendislik değerlendirmesini içerir.</p>`;
@@ -803,7 +866,6 @@ export default function Home() {
       </html>
     `;
 
-    // Pop-up engelleyicisine takılmadan doğrudan yazdırma / PDF kaydetme penceresini aç
     const mevcutIframe = document.getElementById("pdf-rapor-iframe");
     if (mevcutIframe) mevcutIframe.remove();
 
