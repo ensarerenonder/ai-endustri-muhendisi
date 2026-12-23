@@ -571,7 +571,7 @@ def analiz_et(istek: MesajIstegi):
             }
 
         ortam_modeli = os.getenv("GEMINI_MODEL", "").strip()
-        model_adaylari = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+        model_adaylari = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
         if ortam_modeli and ortam_modeli not in model_adaylari:
             model_adaylari.insert(0, ortam_modeli)
 
