@@ -242,7 +242,7 @@ def analiz_et(istek: MesajIstegi):
                 types.Part.from_bytes(data=dosya_bytes, mime_type=istek.dosya_tipi),
                 baglam_metni + ek_not,
             ]
-        elif "dosyasını incele" in istek.mesaj:
+        elif "dosyasını incele" in istek.mesaj and "içeriği]:" not in istek.mesaj:
             return {
                 "tip": "sohbet",
                 "yanit": "⚠️ Dosya verisi (base64) sunucuya ulaşmadı. Lütfen sayfayı yenileyip (Ctrl+F5) tekrar deneyin.",
