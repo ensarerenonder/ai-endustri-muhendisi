@@ -645,7 +645,11 @@ def analiz_et(istek: MesajIstegi, request: Request):
     }
     """
 
-    istek_siniri_kontrol(request)
+    if istek.kullanici_api_key and istek.kullanici_api_key.strip():
+        # Kendi anahtarı: sitenin kotası harcanmaz, sadece sunucu korunur
+        istek_siniri_kontrol(request, "kendi", 30, 300)
+    else:
+        istek_siniri_kontrol(request)
     if len(istek.dosya_base64 or "") > MAKS_DOSYA_KARAKTER:
         raise HTTPException(status_code=413, detail="Dosya çok büyük. En fazla yaklaşık 5 MB yükleyebilirsiniz.")
     if len(istek.mesaj) > MAKS_MESAJ_KARAKTER:
