@@ -224,11 +224,68 @@ def abc_analizi_coz(kalemler: list[dict]) -> dict:
     }
 
 
+def hat_dengeleme_coz(veri: dict) -> dict:
+    """
+    Hat Dengeleme (Line Balancing / Takt Time) hesaplar.
+    Girdi: {
+      "istasyonlar": [{"ad": str, "sure": float, "oncul": str}],
+      "gunluk_hedef": float,
+      "gunluk_sure_sn": float
+    }
+    """
+    istasyonlar = veri.get("istasyonlar", [])
+    gunluk_hedef = float(veri.get("gunluk_hedef", 0) or 0)
+    gunluk_sure_sn = float(veri.get("gunluk_sure_sn", 28800) or 28800)
+
+    if not istasyonlar or gunluk_hedef <= 0 or gunluk_sure_sn <= 0:
+        return {"uygun": False, "hata": "Geçerli istasyon listesi veya günlük hedef bulunamadı."}
+
+    islenmis = []
+    for i in istasyonlar:
+        ad = str(i.get("ad", "İstasyon")).strip()
+        sure = float(i.get("sure", 0) or 0)
+        oncul = str(i.get("oncul", "-")).strip() or "-"
+        if sure > 0:
+            islenmis.append({"ad": ad, "sure": round(sure, 2), "oncul": oncul})
+
+    if not islenmis:
+        return {"uygun": False, "hata": "Pozitif süreli istasyon bulunamadı."}
+
+    takt_time = gunluk_sure_sn / gunluk_hedef
+    toplam_sure = sum(i["sure"] for i in islenmis)
+    en_uzun_istasyon = max(islenmis, key=lambda x: x["sure"])
+    darbogaz_sure = en_uzun_istasyon["sure"]
+    istasyon_sayisi = len(islenmis)
+    teorik_min_istasyon = int(-(-toplam_sure // takt_time))  # math.ceil
+    hat_verimliligi = (toplam_sure / (istasyon_sayisi * darbogaz_sure)) * 100 if darbogaz_sure > 0 else 0
+    denge_kaybi = max(0.0, 100.0 - hat_verimliligi)
+
+    for i in islenmis:
+        i["takt_asti"] = i["sure"] > takt_time
+        i["doluluk"] = round((i["sure"] / darbogaz_sure) * 100, 1) if darbogaz_sure > 0 else 0
+        i["darbogaz"] = i["ad"] == en_uzun_istasyon["ad"]
+
+    return {
+        "uygun": True,
+        "takt_time": round(takt_time, 2),
+        "toplam_sure": round(toplam_sure, 2),
+        "gunluk_hedef": gunluk_hedef,
+        "gunluk_sure_sn": gunluk_sure_sn,
+        "istasyon_sayisi": istasyon_sayisi,
+        "teorik_min_istasyon": teorik_min_istasyon,
+        "darbogaz_istasyon": en_uzun_istasyon["ad"],
+        "darbogaz_sure": darbogaz_sure,
+        "hat_verimliligi": round(hat_verimliligi, 1),
+        "denge_kaybi": round(denge_kaybi, 1),
+        "istasyonlar": islenmis,
+    }
+
+
 @app.get("/")
 def ana_sayfa():
     return {
         "durum": "çalışıyor",
-        "versiyon": "tam-v5-opt-eoq-abc-byok",
+        "versiyon": "tam-v6-opt-eoq-abc-hat-byok",
         "mesaj": "AI Endüstri Mühendisi API aktif!",
     }
 
@@ -281,20 +338,20 @@ def analiz_et(istek: MesajIstegi):
         {"ad": "Ürün B", "talep": 500, "birim_fiyat": 20}
       ]
     }
-    4) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
+    4) Eğer mesaj veya yüklenen Excel/CSV dosyası bir Hat Dengeleme / Takt Time problemi ise:
     {
-      "tip": "sohbet",
-      "yanit": "Detaylı, yapılandırılmış, anlaşılır ve mühendis bakış açılı Türkçe yanıt."
+      "tip": "hat",
+      "yanit": "Hat dengeleme verilerini okudum ve sağdaki Hat Dengeleme panelinde analiz ettim!",
+      "hat": {
+        "istasyonlar": [
+          {"ad": "1_Kesim", "sure": 42, "oncul": "-"},
+          {"ad": "2_Dikis", "sure": 68, "oncul": "1_Kesim"}
+        ],
+        "gunluk_hedef": 360,
+        "gunluk_sure_sn": 28800
+      }
     }
-    """
-    try:
-        # Opsiyonel BYOK: Kullanıcı kendi API anahtarını gönderdiyse onu kullan, yoksa sunucunun anahtarını kullan
-        kullanici_key = (istek.kullanici_api_key or "").strip()
-        if kullanici_key:
-            aktif_client = genai.Client(api_key=kullanici_key)
-        elif default_client and API_KEY:
-            aktif_client = default_client
-        else:
+    5) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
             raise HTTPException(
                 status_code=500,
                 detail="GEMINI_API_KEY ortam değişkeni tanımlı değil ve kullanıcı anahtarı gönderilmedi.",
@@ -390,6 +447,14 @@ def analiz_et(istek: MesajIstegi):
                 "tip": "abc",
                 "yanit": veri.get("yanit", "ABC Analizi tamamlandı."),
                 "abc": abc_sonuc,
+            }
+
+        if veri.get("tip") == "hat" and veri.get("hat"):
+            hat_sonuc = hat_dengeleme_coz(veri["hat"])
+            return {
+                "tip": "hat",
+                "yanit": veri.get("yanit", "Hat dengeleme analizi tamamlandı."),
+                "hat": hat_sonuc,
             }
 
         return {
