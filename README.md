@@ -1,36 +1,12 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
-
-```bash
+⚙️ AI Endüstri MühendisiDoğal dil sohbeti, dosya/görsel analizi (Excel, CSV, PDF, PNG/JPG) ve canlı matematiksel optimizasyon panellerini tek çatı altında birleştiren full-stack yapay zeka asistanı.🌐 Canlı Demo: ai-endustri-muhendisi.vercel.app🔌 Backend API: ai-endustri-muhendisi.onrender.com✨ Özellikler ve 7 Analiz ModülüYapay zeka, yüklenen dosyanın ismine değil doğrudan içeriğine bakarak hangi modülü çalıştıracağına otomatik karar verir ve sonuçları sağ panelde canlı görselleştirir.ModülAçıklamaÇıktılar & Özellikler📊 Üretim OptimizasyonuSaf Python (Branch & Bound / DFS) ile Tam Sayı Programlama (MIP)Maksimum kâr, önerilen üretim adetleri, makine doluluk grafiği, +1 saat darboğaz simülasyonu, Excel (.xlsx) export📦 EOQ (Ekonomik Sipariş Miktarı)Canlı simülasyonlu stok optimizasyonuOptimal sipariş miktarı ($Q^*$), yıllık sipariş sayısı, sipariş aralığı, Yeniden Sipariş Noktası (ROP), toplam maliyet dengesi📈 ABC Envanter AnaliziPareto (80/15/5) kuralına göre stok sınıflandırmasıA/B/C sınıf özetleri, kümülatif değer yüzdeleri, Excel (.xlsx) export⚡ Hat DengelemeMontaj hattı Takt Time ve istasyon analiziTakt Time, teorik minimum istasyon sayısı, darboğaz istasyon, hat verimliliği (%) ve denge kaybı (%)🏭 OEE (Genel Ekipman Etkinliği)Vardiya ve makine performans ölçümüKullanılabilirlik (%), Performans (%), Kalite (%), Toplam OEE skoru, dünya standardı (%85) karşılaştırması ve en büyük kayıp alanı⏱️ CPM (Kritik Yol Yöntemi)Proje yönetimi ve görev çizelgelemeToplam proje süresi, Kritik Yol (Critical Path), görev bazlı ES/EF/LS/LF ve bolluk (slack) süreleri🚶 M/M/1 Kuyruk TeorisiHizmet sistemleri bekleme ve yoğunluk analiziSistem yoğunluğu ($\rho$), boş kalma olasılığı ($P_0$), kuyruktaki/sistemdeki ortalama birim ($L_q$, $L$) ve bekleme süreleri ($W_q$, $W$)🛠️ Ek Yetenekler📎 Çoklu Dosya Desteği: Sürükle-bırak (Drag & Drop) ile Excel (.xlsx, .xls), CSV, TXT, PDF ve görsel (.png, .jpg, .webp) yükleme.🧠 What-If (Duyarlılık) Sohbeti: Önceki sohbet bağlamını hatırlayarak "Peki tişört kârı 150 TL olursa?" gibi takip sorularıyla modeli anında günceller.🔑 BYOK (Kendi API Anahtarını Kullan): Kullanıcılar arayüzden kendi Gemini API anahtarını tarayıcı sessionStorage'ında güvenle saklayabilir.🕘 Sohbet Geçmişi: Konuşmalar ve optimizasyon sonuçları localStorage üzerinde saklanır, istendiğinde geri açılabilir veya silinebilir.📊 Vercel Analytics & SEO: Hazır sitemap.xml, robots.txt ve Google Search Console doğrulaması.🧱 Teknoloji YığınıFrontend: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, SheetJS (xlsx), Vercel AnalyticsBackend: Python, FastAPI, Pydantic, google-genai SDKYapay Zeka Modelleri: gemini-3.8-flash (birincil) ve gemini-3.5-flash-lite (yedek / fallback)Dağıtım (Deploy): Vercel (Frontend) + Render (Backend)🚀 Kurulum ve Yerelde Çalıştırma1. Backend (FastAPI)cd backend
+python -m venv venv
+# Windows: venv\Scripts\activate  |  macOS/Linux: source venv/bin/activate
+pip install fastapi uvicorn pydantic google-genai
+export GEMINI_API_KEY="SENIN_GEMINI_API_ANAHTARIN"
+uvicorn main:app --reload --port 8000
+2. Frontend (Next.js)cd frontend
+npm install
+# .env.local dosyasına ekle:
+# NEXT_PUBLIC_API_URL=http://localhost:8000
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Tarayıcıda http://localhost:3000 adresini açarak kullanmaya başlayabilirsin.⚙️ Ortam Değişkenleri (Environment Variables)ServisDeğişkenAçıklamaBackend (Render)GEMINI_API_KEYGoogle AI Studio üzerinden alınan API anahtarıBackend (Render)GEMINI_MODEL (opsiyonel)Varsayılan: gemini-3.8-flash, yedek: gemini-3.5-flash-liteFrontend (Vercel)NEXT_PUBLIC_API_URLBackend API adresi (örn. https://ai-endustri-muhendisi.onrender.com)📄 LisansBu proje eğitim, portföy ve açık kaynak geliştirme amaçlı oluşturulmuştur.
