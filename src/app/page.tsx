@@ -31,20 +31,31 @@ type OptimizasyonSonucu = {
   darbogazlar: Darbogaz[];
 };
 
+type SohbetKaydi = {
+  id: string;
+  baslik: string;
+  mesajlar: Mesaj[];
+  sonuc: OptimizasyonSonucu | null;
+  guncelleme: number;
+};
+
+const VARSAYILAN_MESAJ: Mesaj = {
+  rol: "bot",
+  icerik:
+    "Merhaba! Ben senin AI Endüstri Mühendisi asistanınım. Bana yalın üretim, SMED, Kaizen gibi konularda soru sorabilir veya bir üretim problemi yazıp sağdaki panelde canlı optimizasyon & darboğaz analizi alabilirsin.",
+};
+
 export default function Home() {
-  const [mesajlar, setMesajlar] = useState<Mesaj[]>([
-    {
-      rol: "bot",
-      icerik:
-        "Merhaba! Ben senin AI Endüstri Mühendisi asistanınım. Bana yalın üretim, SMED, Kaizen gibi konularda soru sorabilir veya bir üretim problemi yazıp sağdaki panelde canlı optimizasyon & darboğaz analizi alabilirsin.",
-    },
-  ]);
+  const [mesajlar, setMesajlar] = useState<Mesaj[]>([VARSAYILAN_MESAJ]);
   const [girdi, setGirdi] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sonuc, setSonuc] = useState<OptimizasyonSonucu | null>(null);
   const [kopyalandi, setKopyalandi] = useState(false);
   const [apiModalAcik, setApiModalAcik] = useState(false);
   const [kullaniciApiKey, setKullaniciApiKey] = useState("");
+  const [gecmisPanelAcik, setGecmisPanelAcik] = useState(false);
+  const [sohbetler, setSohbetler] = useState<SohbetKaydi[]>([]);
+  const [aktifSohbetId, setAktifSohbetId] = useState<string>("");
   const [bekleyenDosya, setBekleyenDosya] = useState<{
     base64?: string;
     mimeTipi?: string;
@@ -63,123 +74,91 @@ export default function Home() {
   useEffect(() => {
     const kayitliKey = sessionStorage.getItem("gemini_api_key") || "";
     if (kayitliKey) setKullaniciApiKey(kayitliKey);
+
+    try {
+      const kayitliSohbetler = localStorage.getItem("ai_endustri_sohbetler");
+      if (kayitliSohbetler) {
+        const parsed: SohbetKaydi[] = JSON.parse(kayitliSohbetler);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setSohbetler(parsed);
+          setAktifSohbetId(parsed[0].id);
+          setMesajlar(parsed[0].mesajlar);
+          setSonuc(parsed[0].sonuc);
+          return;
+        }
+      }
+    } catch {}
+    setAktifSohbetId(String(Date.now()));
   }, []);
 
   useEffect(() => {
-    sohbetSonuRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [mesajlar]);
+    if (!aktifSohbetId) return;
+    // Sadece ilk karşılama mesajı varsa gereksiz yere boş sohbet kaydetme
+    if (mesajlar.length <= 1) return;
 
-  function raporuKopyala() {
-    if (!sonuc) return;
-    const planSatirlari = Object.entries(sonuc.uretim_plani)
-      .map(
-        ([urun, info]) =>
-          `- ${urun}: ${info.adet} adet (Birim Kâr: ${info.birim_kar.toLocaleString("tr-TR")} TL)`
-      )
-      .join("\n");
-    const makineSatirlari = sonuc.makine_raporu
-      .map(
-        (m) =>
-          `- ${m.makine}: ${m.kullanilan} / ${m.kapasite} saat (%${m.oran.toFixed(1)})`
-      )
-      .join("\n");
-    const darbogazNotu = sonuc.darbogazlar?.[0]
-      ? `En kritik darboğaz: ${sonuc.darbogazlar[0].makine} (+1 saat = +${sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL)`
-      : "Ek +1 saat kapasite şu an kâr artışı sağlamıyor.";
+    const ilkKullaniciMesaji = mesajlar.find((m) => m.rol === "user");
+    const baslik = ilkKullaniciMesaji
+      ? ilkKullaniciMesaji.icerik.slice(0, 38) +
+        (ilkKullaniciMesaji.icerik.length > 38 ? "..." : "")
+      : "Yeni Sohbet";
 
-    const metin = `🤖 AI Endüstri Mühendisi - Optimizasyon Raporu\n\n💰 Maksimum Toplam Kâr: ${sonuc.max_kar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL\n\n📦 Önerilen Üretim Planı:\n${planSatirlari}\n\n⚙️ Makine Kullanımı:\n${makineSatirlari}\n\n🧠 ${darbogazNotu}`;
-
-    navigator.clipboard.writeText(metin).then(() => {
-      setKopyalandi(true);
-      setTimeout(() => setKopyalandi(false), 2000);
+    setSohbetler((prev) => {
+      const mevcutIdx = prev.findIndex((s) => s.id === aktifSohbetId);
+      const yeniKayit: SohbetKaydi = {
+        id: aktifSohbetId,
+        baslik,
+        mesajlar: mesajlar.map(({ dosyaOnizleme, ...rest }) => rest),
+        sonuc,
+        guncelleme: Date.now(),
+      };
+      const guncelListe =
+        mevcutIdx >= 0
+          ? prev.map((s, i) => (i === mevcutIdx ? yeniKayit : s))
+          : [yeniKayit, ...prev];
+      guncelListe.sort((a, b) => b.guncelleme - a.guncelleme);
+      try {
+        localStorage.setItem(
+          "ai_endustri_sohbetler",
+          JSON.stringify(guncelListe.slice(0, 20))
+        );
+      } catch {}
+      return guncelListe.slice(0, 20);
     });
+  }, [mesajlar, sonuc, aktifSohbetId]);
+
+  function yeniSohbetBaslat() {
+    setAktifSohbetId(String(Date.now()));
+    setMesajlar([
+      {
+        rol: "bot",
+        icerik:
+          "Yeni sohbet başlatıldı! Bana bir soru sor veya üretim problemi yaz.",
+      },
+    ]);
+    setSonuc(null);
+    setSonGorsel(null);
+    setGecmisPanelAcik(false);
   }
 
-  function excelIndir() {
-    if (!sonuc) return;
-    const wb = XLSX.utils.book_new();
-
-    const planVerisi = Object.entries(sonuc.uretim_plani).map(
-      ([urun, info]) => ({
-        Ürün: urun,
-        "Önerilen Adet": info.adet,
-        "Birim Kâr (TL)": info.birim_kar,
-        "Toplam Kâr (TL)": info.adet * info.birim_kar,
-      })
-    );
-    const wsPlan = XLSX.utils.json_to_sheet(planVerisi);
-    XLSX.utils.book_append_sheet(wb, wsPlan, "Üretim Planı");
-
-    const makineVerisi = sonuc.makine_raporu.map((m) => ({
-      Makine: m.makine,
-      "Kullanılan (Saat)": m.kullanilan,
-      "Kapasite (Saat)": m.kapasite,
-      "Doluluk (%)": m.oran,
-      Durum: m.darbogaz ? "DARBOĞAZ" : "Rahat",
-    }));
-    const wsMakine = XLSX.utils.json_to_sheet(makineVerisi);
-    XLSX.utils.book_append_sheet(wb, wsMakine, "Makine Analizi");
-
-    XLSX.writeFile(wb, "ai-endustri-optimizasyon-raporu.xlsx");
+  function sohbetAc(kayit: SohbetKaydi) {
+    setAktifSohbetId(kayit.id);
+    setMesajlar(kayit.mesajlar);
+    setSonuc(kayit.sonuc);
+    setSonGorsel(null);
+    setGecmisPanelAcik(false);
   }
 
-  function dosyaYukle(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const dosyaAdi = file.name.toLowerCase();
-    const isExcel = dosyaAdi.endsWith(".xlsx") || dosyaAdi.endsWith(".xls");
-    const isPdf = dosyaAdi.endsWith(".pdf") || file.type === "application/pdf";
-    const isGorsel = file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/.test(dosyaAdi);
-
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      if (isPdf || isGorsel) {
-        const dataUrl = String(ev.target?.result || "");
-        const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-        if (!base64) return;
-        let mimeTipi = file.type;
-        if (!mimeTipi) {
-          if (isPdf) mimeTipi = "application/pdf";
-          else if (dosyaAdi.endsWith(".png")) mimeTipi = "image/png";
-          else if (dosyaAdi.endsWith(".webp")) mimeTipi = "image/webp";
-          else mimeTipi = "image/jpeg";
-        }
-        setBekleyenDosya({
-          base64,
-          mimeTipi,
-          ad: file.name,
-          onizlemeUrl: isGorsel ? dataUrl : undefined,
-        });
-        e.target.value = "";
-        return;
-      }
-
-      let icerik = "";
-      if (isExcel) {
-        const data = new Uint8Array(ev.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: "array" });
-        const firstSheet = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheet];
-        icerik = XLSX.utils.sheet_to_csv(worksheet).trim();
-      } else {
-        icerik = String(ev.target?.result || "").trim();
-      }
-
-      if (!icerik) return;
-      setBekleyenDosya({
-        ad: file.name,
-        metinIcerik: icerik.slice(0, 3000),
-      });
-      e.target.value = "";
-    };
-
-    if (isPdf || isGorsel) {
-      reader.readAsDataURL(file);
-    } else if (isExcel) {
-      reader.readAsArrayBuffer(file);
-    } else {
-      reader.readAsText(file, "UTF-8");
+  function sohbetSil(id: string, e: React.MouseEvent) {
+    e.stopPropagation();
+    setSohbetler((prev) => {
+      const kalan = prev.filter((s) => s.id !== id);
+      try {
+        localStorage.setItem("ai_endustri_sohbetler", JSON.stringify(kalan));
+      } catch {}
+      return kalan;
+    });
+    if (id === aktifSohbetId) {
+      yeniSohbetBaslat();
     }
   }
 
@@ -304,6 +283,13 @@ export default function Home() {
       {/* Üst Başlık */}
       <header className="px-6 py-3.5 border-b border-slate-800/80 bg-slate-950/80 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => setGecmisPanelAcik((v) => !v)}
+            title="Sohbet Geçmişi"
+            className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-sm text-slate-200 transition"
+          >
+            ☰
+          </button>
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg">
             ⚙️
           </div>
@@ -331,17 +317,7 @@ export default function Home() {
             {kullaniciApiKey ? "🔑 API Aktif" : "🔑 API Ayarları"}
           </button>
           <button
-            onClick={() => {
-              setMesajlar([
-                {
-                  rol: "bot",
-                  icerik:
-                    "Yeni sohbet başlatıldı! Bana bir soru sor veya üretim problemi yaz.",
-                },
-              ]);
-              setSonuc(null);
-              setSonGorsel(null);
-            }}
+            onClick={yeniSohbetBaslat}
             className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700 transition"
           >
             Yeni Sohbet
@@ -416,7 +392,50 @@ export default function Home() {
       )}
 
       {/* Ana İçerik: Sol Sohbet + Sağ Optimizasyon Paneli */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        {/* Sol Açılır-Kapanır Sohbet Geçmişi (Sidebar) */}
+        {gecmisPanelAcik && (
+          <aside className="w-64 shrink-0 border-r border-slate-800/80 bg-slate-950/95 p-3 flex flex-col gap-2 overflow-y-auto z-20 absolute lg:static inset-y-0 left-0 shadow-2xl lg:shadow-none">
+            <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-800">
+              <span className="text-xs font-bold text-slate-300">
+                🕘 Sohbet Geçmişi
+              </span>
+              <button
+                onClick={() => setGecmisPanelAcik(false)}
+                className="text-slate-400 hover:text-white text-xs"
+              >
+                ✕
+              </button>
+            </div>
+            {sohbetler.length === 0 ? (
+              <div className="text-xs text-slate-500 text-center py-8 px-2">
+                Henüz kayıtlı sohbet yok. Mesaj yazdığınızda burada listelenir.
+              </div>
+            ) : (
+              sohbetler.map((s) => (
+                <div
+                  key={s.id}
+                  onClick={() => sohbetAc(s)}
+                  className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs cursor-pointer transition border ${
+                    s.id === aktifSohbetId
+                      ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-200"
+                      : "bg-slate-900/60 border-transparent text-slate-300 hover:bg-slate-800"
+                  }`}
+                >
+                  <span className="truncate flex-1">{s.baslik}</span>
+                  <button
+                    onClick={(e) => sohbetSil(s.id, e)}
+                    title="Sohbeti sil"
+                    className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 text-[11px] transition"
+                  >
+                    🗑
+                  </button>
+                </div>
+              ))
+            )}
+          </aside>
+        )}
+
         {/* Sol: Sohbet Alanı */}
         <main className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
