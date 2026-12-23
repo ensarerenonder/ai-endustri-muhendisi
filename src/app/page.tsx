@@ -52,6 +52,11 @@ export default function Home() {
     onizlemeUrl?: string;
     metinIcerik?: string;
   } | null>(null);
+  const [sonGorsel, setSonGorsel] = useState<{
+    base64: string;
+    mimeTipi: string;
+    ad: string;
+  } | null>(null);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -203,6 +208,18 @@ export default function Home() {
     if (!ozelMetin) setGirdi("");
     if (!dosya && bekleyenDosya) setBekleyenDosya(null);
 
+    // Eğer bu mesajda yeni bir görsel/PDF varsa hafızada tut ki takip sorularında da Gemini görebilsin
+    const gonderilecekBase64 = aktifDosya?.base64 ?? sonGorsel?.base64 ?? null;
+    const gonderilecekMime = aktifDosya?.mimeTipi ?? sonGorsel?.mimeTipi ?? null;
+    const gonderilecekAd = aktifDosya?.ad ?? sonGorsel?.ad ?? null;
+    if (aktifDosya?.base64 && aktifDosya?.mimeTipi) {
+      setSonGorsel({
+        base64: aktifDosya.base64,
+        mimeTipi: aktifDosya.mimeTipi,
+        ad: aktifDosya.ad,
+      });
+    }
+
     setMesajlar((prev) => [
       ...prev,
       {
@@ -225,9 +242,9 @@ export default function Home() {
         body: JSON.stringify({
           mesaj: metin,
           gecmis: mesajlar.slice(-8),
-          dosya_base64: aktifDosya?.base64 ?? null,
-          dosya_tipi: aktifDosya?.mimeTipi ?? null,
-          dosya_adi: aktifDosya?.ad ?? null,
+          dosya_base64: gonderilecekBase64,
+          dosya_tipi: gonderilecekMime,
+          dosya_adi: gonderilecekAd,
           kullanici_api_key: kullaniciApiKey.trim() || null,
         }),
       });
@@ -323,6 +340,7 @@ export default function Home() {
                 },
               ]);
               setSonuc(null);
+              setSonGorsel(null);
             }}
             className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700 transition"
           >
