@@ -106,12 +106,26 @@ export default function Home() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const isExcel =
-      file.name.toLowerCase().endsWith(".xlsx") ||
-      file.name.toLowerCase().endsWith(".xls");
+    const dosyaAdi = file.name.toLowerCase();
+    const isExcel = dosyaAdi.endsWith(".xlsx") || dosyaAdi.endsWith(".xls");
+    const isPdf = dosyaAdi.endsWith(".pdf") || file.type === "application/pdf";
+    const isGorsel = file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/.test(dosyaAdi);
 
     const reader = new FileReader();
     reader.onload = (ev) => {
+      if (isPdf || isGorsel) {
+        const dataUrl = String(ev.target?.result || "");
+        const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+        if (!base64) return;
+        const mimeTipi = file.type || (isPdf ? "application/pdf" : "image/jpeg");
+        gonder(
+          `"${file.name}" dosyasını incele. İçinde üretim optimizasyonu problemi veya tablo varsa en kârlı üretim planı ile darboğaz analizini çıkar; yoksa içeriği özetle ve açıkla.`,
+          { base64, mimeTipi, ad: file.name }
+        );
+        e.target.value = "";
+        return;
+      }
+
       let icerik = "";
       if (isExcel) {
         const data = new Uint8Array(ev.target?.result as ArrayBuffer);
@@ -130,14 +144,19 @@ export default function Home() {
       e.target.value = "";
     };
 
-    if (isExcel) {
+    if (isPdf || isGorsel) {
+      reader.readAsDataURL(file);
+    } else if (isExcel) {
       reader.readAsArrayBuffer(file);
     } else {
       reader.readAsText(file, "UTF-8");
     }
   }
 
-  async function gonder(ozelMetin?: string) {
+  async function gonder(
+    ozelMetin?: string,
+    dosya?: { base64: string; mimeTipi: string; ad: string }
+  ) {
     const metin = (ozelMetin ?? girdi).trim();
     if (!metin || yukleniyor) return;
 
@@ -156,6 +175,9 @@ export default function Home() {
         body: JSON.stringify({
           mesaj: metin,
           gecmis: mesajlar.slice(-8),
+          dosya_base64: dosya?.base64 ?? null,
+          dosya_tipi: dosya?.mimeTipi ?? null,
+          dosya_adi: dosya?.ad ?? null,
         }),
       });
 
@@ -330,7 +352,7 @@ export default function Home() {
             <input
               ref={dosyaInputRef}
               type="file"
-              accept=".csv,.txt,.xlsx,.xls,.pdf,*"
+              accept=".csv,.txt,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,image/*,application/pdf"
               onChange={dosyaYukle}
               className="hidden"
             />
@@ -338,7 +360,7 @@ export default function Home() {
               type="button"
               onClick={() => dosyaInputRef.current?.click()}
               disabled={yukleniyor}
-              title="CSV, Excel, TXT veya PDF dosyası yükle"
+              title="Görsel (JPG/PNG), PDF, Excel, CSV veya TXT dosyası yükle"
               className="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-200 transition disabled:opacity-50"
             >
               📎
