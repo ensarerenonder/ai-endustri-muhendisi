@@ -1027,7 +1027,7 @@ export default function Home() {
               </button>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Sınırsız ve yoğunluksuz kullanmak için kendi ücretsiz Gemini API
+              Daha yüksek kullanım sınırı için kendi ücretsiz Gemini API
               anahtarını girebilirsin. Anahtar sadece senin tarayıcında
               (sessionStorage) tutulur.
             </p>
