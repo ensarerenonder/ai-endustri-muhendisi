@@ -41,7 +41,7 @@ _istekler: dict[str, deque] = {}
 _kilit = Lock()
 
 
-def istek_siniri_kontrol(request: Request) -> None:
+def istek_siniri_kontrol(request: Request, kova: str = "ai", ip_siniri: int = DAKIKADA_IP_SINIRI, toplam_sinir: int = DAKIKADA_TOPLAM_SINIR) -> None:
     """Son 60 saniyedeki istekleri bellekte sayar (tek sunucu için yeterli)."""
     iletilen = request.headers.get("x-forwarded-for", "")
     ip = iletilen.split(",")[0].strip() or (request.client.host if request.client else "bilinmiyor")
@@ -55,14 +55,15 @@ def istek_siniri_kontrol(request: Request) -> None:
             if not kuyruk:
                 del _istekler[anahtar]
 
-        ip_sayisi = len(_istekler.get(ip, ()))
-        toplam = sum(len(k) for k in _istekler.values())
-        if ip_sayisi >= DAKIKADA_IP_SINIRI or toplam >= DAKIKADA_TOPLAM_SINIR:
+        anahtar_ip = f"{kova}:{ip}"
+        ip_sayisi = len(_istekler.get(anahtar_ip, ()))
+        toplam = sum(len(k) for a, k in _istekler.items() if a.startswith(f"{kova}:"))
+        if ip_sayisi >= ip_siniri or toplam >= toplam_sinir:
             raise HTTPException(
                 status_code=429,
                 detail="Çok fazla istek gönderildi. Lütfen bir dakika sonra tekrar deneyin.",
             )
-        _istekler.setdefault(ip, deque()).append(simdi)
+        _istekler.setdefault(anahtar_ip, deque()).append(simdi)
 
 
 class MesajIstegi(BaseModel):
@@ -521,6 +522,27 @@ def ana_sayfa():
         "versiyon": "tam-v8-opt-eoq-abc-hat-oee-cpm-kuyruk",
         "mesaj": "AI Endüstri Mühendisi API aktif!",
     }
+
+
+class SenaryoIstegi(BaseModel):
+    urunler: dict[str, float]
+    makineler: dict[str, float]
+    sure_matrisi: dict[str, dict[str, float]]
+    talep_ust_sinir: dict[str, float | None] = {}
+
+
+@app.post("/api/senaryo")
+def senaryo_coz(istek: SenaryoIstegi, request: Request):
+    """'Ya şöyle olsaydı?' paneli: Gemini kullanmadan modeli yeniden çözer."""
+    istek_siniri_kontrol(request, "senaryo", 60, 300)
+    sayilar = [*istek.urunler.values(), *istek.makineler.values()]
+    sayilar += [s for satir in istek.sure_matrisi.values() for s in satir.values()]
+    sayilar += [t for t in istek.talep_ust_sinir.values() if t is not None]
+    if len(istek.urunler) > 15 or len(istek.makineler) > 15 or len(sayilar) > 300:
+        raise HTTPException(status_code=413, detail="Model senaryo analizi için çok büyük.")
+    if not all(0 <= s <= 1e9 for s in sayilar):
+        raise HTTPException(status_code=422, detail="Değerler 0 ile 1 milyar arasında olmalı.")
+    return or_tools_coz(istek.model_dump())
 
 
 @app.post("/api/analiz")
