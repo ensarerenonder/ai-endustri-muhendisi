@@ -41,8 +41,15 @@ export default function Home() {
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sonuc, setSonuc] = useState<OptimizasyonSonucu | null>(null);
   const [kopyalandi, setKopyalandi] = useState(false);
+  const [apiModalAcik, setApiModalAcik] = useState(false);
+  const [kullaniciApiKey, setKullaniciApiKey] = useState("");
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const kayitliKey = sessionStorage.getItem("gemini_api_key") || "";
+    if (kayitliKey) setKullaniciApiKey(kayitliKey);
+  }, []);
 
   useEffect(() => {
     sohbetSonuRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -184,6 +191,7 @@ export default function Home() {
           dosya_base64: dosya?.base64 ?? null,
           dosya_tipi: dosya?.mimeTipi ?? null,
           dosya_adi: dosya?.ad ?? null,
+          kullanici_api_key: kullaniciApiKey.trim() || null,
         }),
       });
 
@@ -257,40 +265,100 @@ export default function Home() {
             </p>
           </div>
         </div>
-        <button
-          onClick={() => {
-            setMesajlar([
-              {
-                rol: "bot",
-                icerik:
-                  "Yeni sohbet başlatıldı! Bana bir soru sor veya üretim problemi yaz.",
-              },
-            ]);
-            setSonuc(null);
-          }}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700 transition"
-        >
-          Yeni Sohbet
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setApiModalAcik(true)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+              kullaniciApiKey
+                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+            }`}
+          >
+            {kullaniciApiKey ? "🔑 API Aktif" : "🔑 API Ayarları"}
+          </button>
+          <button
+            onClick={() => {
+              setMesajlar([
+                {
+                  rol: "bot",
+                  icerik:
+                    "Yeni sohbet başlatıldı! Bana bir soru sor veya üretim problemi yaz.",
+                },
+              ]);
+              setSonuc(null);
+            }}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700 transition"
+          >
+            Yeni Sohbet
+          </button>
+        </div>
       </header>
 
-      {/* Ana İçerik: Sol Sohbet + Sağ Analiz Paneli */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* Sol: Sohbet */}
-        <main className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
-            {mesajlar.map((m, idx) => (
-              <div
-                key={idx}
-                className={`flex items-start gap-3 max-w-3xl ${
-                  m.rol === "user" ? "ml-auto justify-end" : ""
-                }`}
+      {/* API Anahtarı (BYOK) Ayar Penceresi */}
+      {apiModalAcik && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white">
+                🔑 Kendi Gemini API Anahtarını Kullan
+              </h2>
+              <button
+                onClick={() => setApiModalAcik(false)}
+                className="text-slate-400 hover:text-white text-sm"
               >
-                {m.rol === "bot" && (
-                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm shrink-0">
-                    🤖
-                  </div>
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Sınırsız ve yoğunluksuz kullanmak için kendi ücretsiz Gemini API
+              anahtarını girebilirsin. Anahtar sadece senin tarayıcında
+              (sessionStorage) tutulur.
+            </p>
+            <input
+              type="password"
+              value={kullaniciApiKey}
+              onChange={(e) => setKullaniciApiKey(e.target.value)}
+              placeholder="AIzaSy..."
+              className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+            />
+            <div className="flex items-center justify-between pt-1">
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-cyan-400 hover:underline"
+              >
+                Ücretsiz API Anahtarı Al →
+              </a>
+              <div className="flex gap-2">
+                {kullaniciApiKey && (
+                  <button
+                    onClick={() => {
+                      setKullaniciApiKey("");
+                      sessionStorage.removeItem("gemini_api_key");
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-medium border border-rose-500/30 hover:bg-rose-500/25 transition"
+                  >
+                    Temizle
+                  </button>
                 )}
+                <button
+                  onClick={() => {
+                    sessionStorage.setItem(
+                      "gemini_api_key",
+                      kullaniciApiKey.trim()
+                    );
+                    setApiModalAcik(false);
+                  }}
+                  className="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition"
+                >
+                  Kaydet
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
                 <div
                   className={`rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                     m.rol === "user"
