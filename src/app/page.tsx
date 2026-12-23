@@ -359,6 +359,24 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* Ana İçerik: Sol Sohbet + Sağ Optimizasyon Paneli */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        {/* Sol: Sohbet Alanı */}
+        <main className="flex-1 flex flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            {mesajlar.map((m, idx) => (
+              <div
+                key={idx}
+                className={`flex items-start gap-3 max-w-3xl ${
+                  m.rol === "user" ? "ml-auto justify-end" : ""
+                }`}
+              >
+                {m.rol === "bot" && (
+                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm shrink-0">
+                    🤖
+                  </div>
+                )}
                 <div
                   className={`rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                     m.rol === "user"
