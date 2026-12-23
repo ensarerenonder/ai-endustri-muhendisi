@@ -245,6 +245,16 @@ export default function Home() {
 
       if (veri.tip === "optimizasyon" && veri.sonuc) {
         setSonuc(veri.sonuc);
+        setSagSekme("opt");
+      } else if (veri.tip === "eoq" && veri.eoq) {
+        if (veri.eoq.talep != null) setEoqTalep(String(veri.eoq.talep));
+        if (veri.eoq.siparis_maliyeti != null)
+          setEoqSiparisMaliyeti(String(veri.eoq.siparis_maliyeti));
+        if (veri.eoq.tutma_maliyeti != null)
+          setEoqTutmaMaliyeti(String(veri.eoq.tutma_maliyeti));
+        if (veri.eoq.tedarik_gun != null)
+          setEoqTedarikGun(String(veri.eoq.tedarik_gun));
+        setSagSekme("eoq");
       }
 
       setMesajlar([
