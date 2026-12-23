@@ -651,6 +651,122 @@ export default function Home() {
     XLSX.writeFile(wb, "abc_envanter_analizi.xlsx");
   }
 
+  function pdfRaporuOlustur() {
+    const tarih = new Date().toLocaleString("tr-TR");
+    const sonBotMesaji =
+      [...mesajlar].reverse().find((m) => m.rol === "bot")?.icerik ||
+      "Analiz özeti bulunmuyor.";
+
+    let icerikHtml = "";
+
+    if (sagSekme === "opt" && sonuc) {
+      const planSatirlari = Object.entries(sonuc.uretim_plani)
+        .map(
+          ([u, info]) =>
+            `<tr><td>${u}</td><td>${info.adet} adet</td><td>${info.birim_kar.toLocaleString("tr-TR")} TL</td><td>${(info.adet * info.birim_kar).toLocaleString("tr-TR")} TL</td></tr>`
+        )
+        .join("");
+      const makineSatirlari = sonuc.makine_raporu
+        .map(
+          (m) =>
+            `<tr><td>${m.makine}</td><td>${m.kullanilan} / ${m.kapasite} sa</td><td>%${m.oran.toFixed(1)}</td><td>${m.darbogaz ? "DARBOĞAZ" : "Normal"}</td></tr>`
+        )
+        .join("");
+      icerikHtml = `
+        <div class="kpi">Maksimum Toplam Kâr: <strong>${sonuc.max_kar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} TL</strong></div>
+        <h3>Önerilen Üretim Planı</h3>
+        <table><thead><tr><th>Ürün</th><th>Adet</th><th>Birim Kâr</th><th>Toplam Kâr</th></tr></thead><tbody>${planSatirlari}</tbody></table>
+        <h3>Makine Kullanım & Darboğaz Analizi</h3>
+        <table><thead><tr><th>Makine</th><th>Kullanım / Kapasite</th><th>Doluluk</th><th>Durum</th></tr></thead><tbody>${makineSatirlari}</tbody></table>
+      `;
+    } else if (sagSekme === "abc" && abcSonuc) {
+      const satirlar = abcSonuc.kalemler
+        .map(
+          (k) =>
+            `<tr><td>${k.ad}</td><td>${k.yillik_deger.toLocaleString("tr-TR")} TL</td><td>%${k.yuzde}</td><td>%${k.kumulatif}</td><td><strong>${k.sinif}</strong></td></tr>`
+        )
+        .join("");
+      icerikHtml = `
+        <div class="kpi">Toplam Yıllık Stok Değeri: <strong>${abcSonuc.toplam_deger.toLocaleString("tr-TR")} TL</strong></div>
+        <h3>ABC Envanter Sınıflandırması (Pareto)</h3>
+        <table><thead><tr><th>Ürün</th><th>Yıllık Değer</th><th>Pay</th><th>Kümülatif</th><th>Sınıf</th></tr></thead><tbody>${satirlar}</tbody></table>
+      `;
+    } else if (sagSekme === "hat" && hatSonuc) {
+      const satirlar = hatSonuc.istasyonlar
+        .map(
+          (i) =>
+            `<tr><td>${i.ad}</td><td>${i.sure} sn</td><td>%${i.doluluk}</td><td>${i.darbogaz ? "DARBOĞAZ" : i.takt_asti ? "Takt Aştı" : "Normal"}</td></tr>`
+        )
+        .join("");
+      icerikHtml = `
+        <div class="kpi">Takt Time: <strong>${hatSonuc.takt_time} sn/birim</strong> | Hat Verimliliği: <strong>%${hatSonuc.hat_verimliligi}</strong></div>
+        <h3>İstasyon Süreleri</h3>
+        <table><thead><tr><th>İstasyon</th><th>Süre</th><th>Doluluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
+      `;
+    } else if (sagSekme === "oee" && oeeSonuc) {
+      icerikHtml = `
+        <div class="kpi">Toplam OEE Skoru: <strong>%${oeeSonuc.oee}</strong> (Dünya Standardı: %${oeeSonuc.dunya_standardi})</div>
+        <table><thead><tr><th>Bileşen</th><th>Oran</th></tr></thead><tbody>
+          <tr><td>Kullanılabilirlik (Availability)</td><td>%${oeeSonuc.kullanilabilirlik}</td></tr>
+          <tr><td>Performans (Performance)</td><td>%${oeeSonuc.performans}</td></tr>
+          <tr><td>Kalite (Quality)</td><td>%${oeeSonuc.kalite}</td></tr>
+        </tbody></table>
+        <p><strong>En Büyük Kayıp Alanı:</strong> ${oeeSonuc.en_buyuk_kayip} (%${oeeSonuc.en_buyuk_kayip_orani})</p>
+      `;
+    } else if (sagSekme === "cpm" && cpmSonuc) {
+      const satirlar = cpmSonuc.gorevler
+        .map(
+          (g) =>
+            `<tr><td>${g.ad}</td><td>${g.sure}</td><td>${g.es}</td><td>${g.ef}</td><td>${g.ls}</td><td>${g.lf}</td><td>${g.bolluk}</td><td>${g.kritik ? "KRİTİK" : "-"}</td></tr>`
+        )
+        .join("");
+      icerikHtml = `
+        <div class="kpi">Toplam Proje Süresi: <strong>${cpmSonuc.proje_suresi}</strong> | Kritik Yol: <strong>${cpmSonuc.kritik_yol.join(" → ")}</strong></div>
+        <table><thead><tr><th>Görev</th><th>Süre</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Bolluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
+      `;
+    } else {
+      icerikHtml = `<p class="note">Bu rapor aktif modül (<strong>${sagSekme.toUpperCase()}</strong>) ve son mühendislik değerlendirmesini içerir.</p>`;
+    }
+
+    const pencere = window.open("", "_blank", "width=900,height=700");
+    if (!pencere) return;
+    pencere.document.write(`
+      <!doctype html>
+      <html lang="tr">
+      <head>
+        <meta charset="utf-8" />
+        <title>AI Endüstri Mühendisi — Yönetici Raporu</title>
+        <style>
+          body { font-family: Arial, sans-serif; color: #0f172a; padding: 32px; line-height: 1.5; }
+          header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 20px; }
+          h1 { margin: 0; font-size: 20px; color: #0369a1; }
+          .meta { font-size: 12px; color: #475569; }
+          .kpi { background: #f0f9ff; border: 1px solid #bae6fd; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px; font-size: 14px; }
+          h3 { font-size: 14px; color: #0f172a; margin: 18px 0 8px; border-left: 3px solid #0284c7; padding-left: 8px; }
+          table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }
+          th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+          th { background: #f1f5f9; font-weight: bold; }
+          .ai-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; font-size: 12px; white-space: pre-wrap; margin-top: 16px; }
+          @media print { button { display: none; } }
+        </style>
+      </head>
+      <body>
+        <header>
+          <div>
+            <h1>⚙️ AI Endüstri Mühendisi — Yönetici Raporu</h1>
+            <div class="meta">Oluşturulma: ${tarih} | Modül: ${sagSekme.toUpperCase()}</div>
+          </div>
+          <button onclick="window.print()" style="padding:8px 14px;background:#0284c7;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;">🖨️ PDF / Yazdır</button>
+        </header>
+        ${icerikHtml}
+        <h3>AI Mühendis Değerlendirmesi</h3>
+        <div class="ai-box">${sonBotMesaji.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
+      </body>
+      </html>
+    `);
+    pencere.document.close();
+  }
+
   return (
     <div className="min-h-screen h-screen bg-[#060911] text-slate-100 flex flex-col overflow-hidden">
       {/* Üst Başlık */}
@@ -1957,6 +2073,16 @@ export default function Home() {
               </div>
             </>
           )}
+
+          {/* Tüm modüller için ortak PDF Raporu İndir butonu */}
+          <div className="pt-3 border-t border-slate-800/80">
+            <button
+              onClick={pdfRaporuOlustur}
+              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-600/25 to-blue-600/25 hover:from-cyan-600/40 hover:to-blue-600/40 text-cyan-200 text-xs font-semibold border border-cyan-500/40 transition"
+            >
+              📄 PDF Raporu İndir / Yazdır
+            </button>
+          </div>
         </aside>
       </div>
     </div>
