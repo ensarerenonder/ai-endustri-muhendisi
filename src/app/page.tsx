@@ -45,6 +45,13 @@ export default function Home() {
   const [kopyalandi, setKopyalandi] = useState(false);
   const [apiModalAcik, setApiModalAcik] = useState(false);
   const [kullaniciApiKey, setKullaniciApiKey] = useState("");
+  const [bekleyenDosya, setBekleyenDosya] = useState<{
+    base64?: string;
+    mimeTipi?: string;
+    ad: string;
+    onizlemeUrl?: string;
+    metinIcerik?: string;
+  } | null>(null);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -133,15 +140,12 @@ export default function Home() {
           else if (dosyaAdi.endsWith(".webp")) mimeTipi = "image/webp";
           else mimeTipi = "image/jpeg";
         }
-        gonder(
-          `"${file.name}" dosyasını incele. İçinde üretim optimizasyonu problemi veya tablo varsa en kârlı üretim planı ile darboğaz analizini çıkar; yoksa içeriği özetle ve açıkla.`,
-          {
-            base64,
-            mimeTipi,
-            ad: file.name,
-            onizlemeUrl: isGorsel ? dataUrl : undefined,
-          }
-        );
+        setBekleyenDosya({
+          base64,
+          mimeTipi,
+          ad: file.name,
+          onizlemeUrl: isGorsel ? dataUrl : undefined,
+        });
         e.target.value = "";
         return;
       }
@@ -158,9 +162,10 @@ export default function Home() {
       }
 
       if (!icerik) return;
-      gonder(
-        `Aşağıdaki "${file.name}" dosyası verilerini incele ve uygunsa en kârlı üretim planı ile darboğaz analizini çıkar:\n\n${icerik.slice(0, 3000)}`
-      );
+      setBekleyenDosya({
+        ad: file.name,
+        metinIcerik: icerik.slice(0, 3000),
+      });
       e.target.value = "";
     };
 
@@ -176,23 +181,35 @@ export default function Home() {
   async function gonder(
     ozelMetin?: string,
     dosya?: {
-      base64: string;
-      mimeTipi: string;
+      base64?: string;
+      mimeTipi?: string;
       ad: string;
       onizlemeUrl?: string;
+      metinIcerik?: string;
     }
   ) {
-    const metin = (ozelMetin ?? girdi).trim();
-    if (!metin || yukleniyor) return;
+    const aktifDosya = dosya ?? bekleyenDosya;
+    const hamMetin = (ozelMetin ?? girdi).trim();
+    if ((!hamMetin && !aktifDosya) || yukleniyor) return;
+
+    let metin = hamMetin;
+    if (aktifDosya?.metinIcerik) {
+      const baslik = hamMetin || `"${aktifDosya.ad}" dosyası verilerini incele ve uygunsa en kârlı üretim planı ile darboğaz analizini çıkar:`;
+      metin = `${baslik}\n\n${aktifDosya.metinIcerik}`;
+    } else if (!metin && aktifDosya) {
+      metin = `"${aktifDosya.ad}" dosyasını incele. İçinde üretim optimizasyonu problemi veya tablo varsa en kârlı üretim planı ile darboğaz analizini çıkar; yoksa içeriği özetle ve açıkla.`;
+    }
 
     if (!ozelMetin) setGirdi("");
+    if (!dosya && bekleyenDosya) setBekleyenDosya(null);
+
     setMesajlar((prev) => [
       ...prev,
       {
         rol: "user",
-        icerik: metin,
-        dosyaOnizleme: dosya?.onizlemeUrl,
-        dosyaAdi: dosya?.ad,
+        icerik: hamMetin || (aktifDosya ? `"${aktifDosya.ad}" dosyasını incele.` : metin),
+        dosyaOnizleme: aktifDosya?.onizlemeUrl,
+        dosyaAdi: aktifDosya?.ad,
       },
     ]);
     setYukleniyor(true);
@@ -208,9 +225,9 @@ export default function Home() {
         body: JSON.stringify({
           mesaj: metin,
           gecmis: mesajlar.slice(-8),
-          dosya_base64: dosya?.base64 ?? null,
-          dosya_tipi: dosya?.mimeTipi ?? null,
-          dosya_adi: dosya?.ad ?? null,
+          dosya_base64: aktifDosya?.base64 ?? null,
+          dosya_tipi: aktifDosya?.mimeTipi ?? null,
+          dosya_adi: aktifDosya?.ad ?? null,
           kullanici_api_key: kullaniciApiKey.trim() || null,
         }),
       });
@@ -468,38 +485,71 @@ export default function Home() {
               e.preventDefault();
               gonder();
             }}
-            className="p-4 border-t border-slate-800/80 bg-slate-950/70 flex gap-2"
+            className="p-4 border-t border-slate-800/80 bg-slate-950/70 flex flex-col gap-2"
           >
-            <input
-              ref={dosyaInputRef}
-              type="file"
-              accept=".csv,.txt,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,image/*,application/pdf"
-              onChange={dosyaYukle}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => dosyaInputRef.current?.click()}
-              disabled={yukleniyor}
-              title="Görsel (JPG/PNG), PDF, Excel, CSV veya TXT dosyası yükle"
-              className="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-200 transition disabled:opacity-50"
-            >
-              📎
-            </button>
-            <input
-              type="text"
-              value={girdi}
-              onChange={(e) => setGirdi(e.target.value)}
-              placeholder="Bir soru sor veya üretim problemini Türkçe yaz..."
-              className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white outline-none"
-            />
-            <button
-              type="submit"
-              disabled={yukleniyor}
-              className="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-semibold text-sm text-white transition disabled:opacity-50"
-            >
-              Gönder
-            </button>
+            {bekleyenDosya && (
+              <div className="flex items-center gap-3 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 w-fit max-w-full">
+                {bekleyenDosya.onizlemeUrl ? (
+                  <img
+                    src={bekleyenDosya.onizlemeUrl}
+                    alt={bekleyenDosya.ad}
+                    className="w-10 h-10 rounded-lg object-cover border border-slate-600 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-base shrink-0">
+                    📄
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-slate-200 truncate max-w-[200px]">
+                    {bekleyenDosya.ad}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Göndermek için notunu yaz veya Gönder&apos;e bas
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBekleyenDosya(null)}
+                  className="ml-1 text-slate-400 hover:text-rose-400 text-xs font-bold px-1.5 py-0.5 rounded transition"
+                  title="Dosyayı kaldır"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <input
+                ref={dosyaInputRef}
+                type="file"
+                accept=".csv,.txt,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,image/*,application/pdf"
+                onChange={dosyaYukle}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => dosyaInputRef.current?.click()}
+                disabled={yukleniyor}
+                title="Görsel (JPG/PNG), PDF, Excel, CSV veya TXT dosyası yükle"
+                className="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-200 transition disabled:opacity-50"
+              >
+                📎
+              </button>
+              <input
+                type="text"
+                value={girdi}
+                onChange={(e) => setGirdi(e.target.value)}
+                placeholder="Bir soru sor veya üretim problemini Türkçe yaz..."
+                className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white outline-none"
+              />
+              <button
+                type="submit"
+                disabled={yukleniyor || (!girdi.trim() && !bekleyenDosya)}
+                className="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-semibold text-sm text-white transition disabled:opacity-50"
+              >
+                Gönder
+              </button>
+            </div>
           </form>
         </main>
 
