@@ -285,11 +285,24 @@ export default function Home() {
     } catch (err) {
       const hataMesaji = err instanceof Error ? err.message : String(err);
       console.error(err);
+
+      const apiKeyHatasi =
+        hataMesaji.includes("API_KEY_INVALID") ||
+        hataMesaji.includes("API key not valid") ||
+        hataMesaji.includes("401") ||
+        hataMesaji.includes("403");
+
+      if (apiKeyHatasi) {
+        setApiModalAcik(true);
+      }
+
       setMesajlar([
         ...guncelGecmis,
         {
           rol: "bot",
-          icerik: `⚠️ Sunucu hatası: ${hataMesaji}`,
+          icerik: apiKeyHatasi
+            ? "⚠️ Girdiğiniz Gemini API anahtarı geçersiz veya yetkisiz görünüyor. Lütfen açılan pencereden anahtarınızı kontrol edin."
+            : `⚠️ Sunucu hatası: ${hataMesaji}`,
         },
       ]);
     } finally {
@@ -737,21 +750,27 @@ export default function Home() {
                 onClick={() => dosyaInputRef.current?.click()}
                 disabled={yukleniyor}
                 title="Görsel (JPG/PNG), PDF, Excel, CSV veya TXT dosyası yükle"
-                className="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-200 transition disabled:opacity-50"
+                className="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-200 transition disabled:opacity-50 self-end"
               >
                 📎
               </button>
-              <input
-                type="text"
+              <textarea
+                rows={1}
                 value={girdi}
                 onChange={(e) => setGirdi(e.target.value)}
-                placeholder="Bir soru sor veya üretim problemini Türkçe yaz..."
-                className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    gonder();
+                  }
+                }}
+                placeholder="Bir soru sor veya üretim problemini yaz... (Alt satır: Shift+Enter)"
+                className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white outline-none resize-none max-h-32 overflow-y-auto"
               />
               <button
                 type="submit"
                 disabled={yukleniyor || (!girdi.trim() && !bekleyenDosya)}
-                className="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-semibold text-sm text-white transition disabled:opacity-50"
+                className="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-semibold text-sm text-white transition disabled:opacity-50 self-end"
               >
                 Gönder
               </button>
