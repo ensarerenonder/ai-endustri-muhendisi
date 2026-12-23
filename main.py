@@ -140,8 +140,8 @@ def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep:
 
 def or_tools_coz(model_verisi: dict) -> dict:
     """
-    Saf Python ile Tam Sayı Programlama (MIP) çözümü ve
-    +1 saat ek kapasite (darboğaz/marjinal değer) simülasyonu yapar.
+    Saf Python / PuLP ile Tam Sayı Programlama (MIP) çözümü ve
+    +1 birim ek kapasite (darboğaz/marjinal değer) simülasyonu yapar.
     """
     urunler = model_verisi.get("urunler", {})
     makineler = model_verisi.get("makineler", {})
@@ -173,7 +173,7 @@ def or_tools_coz(model_verisi: dict) -> dict:
             "darbogaz": oran >= 98.0,
         })
 
-        # +1 saat marjinal değer simülasyonu
+        # +1 kapasite birimi marjinal değer simülasyonu
         yeni_makineler = dict(makineler)
         yeni_makineler[m] = kap_f + 1.0
         sim = _tam_sayi_coz_saf(urunler, yeni_makineler, sure_matrisi, talep)
@@ -190,6 +190,7 @@ def or_tools_coz(model_verisi: dict) -> dict:
         "uretim_plani": temel["uretim_plani"],
         "makine_raporu": makine_raporu,
         "darbogazlar": darbogazlar,
+        "okunan_veriler": model_verisi,
     }
 
 
@@ -493,9 +494,9 @@ def analiz_et(istek: MesajIstegi):
     Eğer kullanıcı bir görsel veya PDF dosyası eklediyse, dosya doğrudan sana iletilmiştir; ASLA "dosyayı göremiyorum" deme, içindeki yazıları/tabloları okuyup doğrudan analiz et.
     Matematiksel ifadelerde LaTeX (\\frac, \\alpha, \\times vb.) KULLANMA; bunun yerine düz metin sembolleri (α, ×, /, <=, >=) kullan.
     ÖNEMLİ ÇÖZÜM KURALI: Kullanıcı bir soruyu çözmeni istediğinde (Karar Analizi, Oyun Teorisi, Karar Ağacı, İstatistik, Mühendislik Ekonomisi vb.) ASLA sadece yöntem anlatıp bırakma veya "isterseniz çözerim" deme! İlk yanıtta doğrudan sayısal çözüme başla:
-    - Önce görselden/metinden okuduğun tüm sayısal verileri ve tabloyu açıkça yaz.
-    - Her bir adımın ara sayısal işlemlerini (örn: 0.4 × 100 + 0.6 × 50 = 70) tek tek göster.
-    - Sonunda nihai cevabı ve en iyi kararı net olarak belirt.
+- Önce görselden/metinden okuduğun tüm sayısal verileri ve tabloyu açıkça yaz.
+- Her bir adımın ara sayısal işlemlerini (örn: 0.4 × 100 + 0.6 × 50 = 70) tek tek göster.
+- Sonunda nihai cevabı ve en iyi kararı net olarak belirt.
     SADECE geçerli JSON döndür:
     1) Eğer mesaj veya yüklenen Excel/CSV/görsel bir üretim karması / kâr maksimizasyonu / makine kapasitesi optimizasyonu problemi ise:
     {
