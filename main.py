@@ -163,7 +163,7 @@ def or_tools_coz(model_verisi: dict) -> dict:
 def ana_sayfa():
     return {
         "durum": "çalışıyor",
-        "versiyon": "gorsel-v3-byok-retry",
+        "versiyon": "tam-v4-opt-eoq-byok",
         "mesaj": "AI Endüstri Mühendisi API aktif!",
     }
 
@@ -182,18 +182,32 @@ def analiz_et(istek: MesajIstegi):
     - Her bir adımın ara sayısal işlemlerini (örn: 0.4 × 100 + 0.6 × 50 = 70) tek tek göster.
     - Sonunda nihai cevabı ve en iyi kararı net olarak belirt.
     SADECE geçerli JSON döndür:
-    1) Eğer mesaj sayısal bir ÜRETİM OPTİMİZASYONU problemi veya önceki problemin güncellemesi ise:
+    1) Eğer mesaj veya yüklenen Excel/CSV/görsel bir üretim karması / kâr maksimizasyonu / makine kapasitesi optimizasyonu problemi ise:
     {
       "tip": "optimizasyon",
-      "yanit": "Değişikliği önceki modele uyguladım, adım adım analiz edip yeniden çözdüm.",
+      "yanit": "Üretim problemini modelledim ve sağdaki Optimizasyon & Darboğaz Paneli'nde çözdüm!",
       "model": {
-        "urunler": {"Urun_Adi": birim_kar},
-        "makineler": {"Makine_Adi": kapasite_saat},
-        "sure_matrisi": {"Makine_Adi": {"Urun_Adi": sure_saat}},
-        "talep_ust_sinir": {}
+        "urunler": {"Tişört": 120, "Pantolon": 300},
+        "makineler": {"Dikiş": 100, "Ütü": 60},
+        "sure_matrisi": {
+          "Dikiş": {"Tişört": 1, "Pantolon": 2},
+          "Ütü": {"Tişört": 0.5, "Pantolon": 1.5}
+        },
+        "talep_ust_sinir": {"Tişört": 50}
       }
     }
-    2) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
+    2) Eğer mesaj veya yüklenen Excel/CSV dosyası bir EOQ (Ekonomik Sipariş Miktarı) problemi ise:
+    {
+      "tip": "eoq",
+      "yanit": "EOQ verilerini okudum ve sağdaki EOQ Analizi paneline aktardım!",
+      "eoq": {
+        "talep": 12000,
+        "siparis_maliyeti": 300,
+        "tutma_maliyeti": 4,
+        "tedarik_gun": 5
+      }
+    }
+    3) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
     {
       "tip": "sohbet",
       "yanit": "Detaylı, yapılandırılmış, anlaşılır ve mühendis bakış açılı Türkçe yanıt."
@@ -287,6 +301,13 @@ def analiz_et(istek: MesajIstegi):
                 "tip": "optimizasyon",
                 "yanit": veri.get("yanit", "Optimizasyon tamamlandı."),
                 "sonuc": sonuc,
+            }
+
+        if veri.get("tip") == "eoq" and veri.get("eoq"):
+            return {
+                "tip": "eoq",
+                "yanit": veri.get("yanit", "EOQ verileri sağ panele aktarıldı."),
+                "eoq": veri["eoq"],
             }
 
         return {
