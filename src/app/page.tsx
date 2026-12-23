@@ -72,6 +72,24 @@ type HatSonucu = {
   istasyonlar: HatIstasyon[];
 };
 
+type OeeSonucu = {
+  uygun: boolean;
+  planlanan_sure_dk: number;
+  calisma_suresi_dk: number;
+  plansiz_durus_dk: number;
+  ideal_cevrim_sn: number;
+  toplam_uretim: number;
+  saglam_uretim: number;
+  hatali_uretim: number;
+  kullanilabilirlik: number;
+  performans: number;
+  kalite: number;
+  oee: number;
+  dunya_standardi: number;
+  en_buyuk_kayip: string;
+  en_buyuk_kayip_orani: number;
+};
+
 type SohbetKaydi = {
   id: string;
   baslik: string;
@@ -112,14 +130,14 @@ export default function Home() {
     mimeTipi: string;
     ad: string;
   } | null>(null);
-  const [surukleniyor, setSurukleniyor] = useState(false);
-  const [sagSekme, setSagSekme] = useState<"opt" | "eoq" | "abc" | "hat">("opt");
+  const [sagSekme, setSagSekme] = useState<"opt" | "eoq" | "abc" | "hat" | "oee">("opt");
   const [eoqTalep, setEoqTalep] = useState("10000");
   const [eoqSiparisMaliyeti, setEoqSiparisMaliyeti] = useState("250");
   const [eoqTutmaMaliyeti, setEoqTutmaMaliyeti] = useState("5");
   const [eoqTedarikGun, setEoqTedarikGun] = useState("7");
   const [abcSonuc, setAbcSonuc] = useState<AbcSonucu | null>(null);
   const [hatSonuc, setHatSonuc] = useState<HatSonucu | null>(null);
+  const [oeeSonuc, setOeeSonuc] = useState<OeeSonucu | null>(null);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -304,6 +322,9 @@ export default function Home() {
       } else if (veri.tip === "hat" && veri.hat?.uygun) {
         setHatSonuc(veri.hat);
         setSagSekme("hat");
+      } else if (veri.tip === "oee" && veri.oee?.uygun) {
+        setOeeSonuc(veri.oee);
+        setSagSekme("oee");
       }
 
       setMesajlar([
@@ -849,115 +870,115 @@ export default function Home() {
             >
               ⚡ Hat
             </button>
+            <button
+              onClick={() => setSagSekme("oee")}
+              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+                sagSekme === "oee"
+                  ? "bg-cyan-600 text-white shadow"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              🏭 OEE
+            </button>
           </div>
 
-          {sagSekme === "hat" ? (
-            !hatSonuc ? (
+          {sagSekme === "oee" ? (
+            !oeeSonuc ? (
               <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">⚡</div>
+                <div className="text-3xl">🏭</div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Sol taraftan bir <strong>Excel/CSV</strong> istasyon listesi yükle veya
-                  sohbete <em>&quot;Hat dengeleme yap&quot;</em> yaz; Takt Time, hat
-                  verimliliği ve darboğaz istasyon burada otomatik oluşsun.
+                  Sohbete <em>&quot;OEE hesapla&quot;</em> yazıp vardiya süresini,
+                  duruşları, ideal çevrim süresini ve üretim adetlerini paylaş;
+                  <strong> Kullanılabilirlik, Performans, Kalite</strong> ve{" "}
+                  <strong>OEE</strong> skoru burada otomatik oluşsun.
                 </p>
                 <button
                   onClick={() =>
                     gonder(
-                      "Şu montaj hattı için hat dengeleme ve Takt Time analizi yap: Kesim 42 sn, Dikiş 68 sn, Kalite Kontrol 35 sn, Ütü 55 sn, Paketleme 28 sn. Günlük hedef 360 adet, günlük çalışma süresi 28800 saniye."
+                      "Bir CNC tezgahı için OEE hesapla: Planlanan üretim süresi 480 dakika, plansız duruş 45 dakika, ideal çevrim süresi 30 saniye, toplam üretim 780 adet, hatalı üretim 22 adet."
                     )
                   }
                   className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
                 >
-                  ⚡ Örnek Hat Dengeleme Çalıştır
+                  🏭 Örnek OEE Analizi Çalıştır
                 </button>
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                    Takt Time (Hedef Çevrim Süresi)
+                    Genel Ekipman Etkinliği (OEE)
                   </div>
-                  <div className="text-2xl font-extrabold text-white mt-1">
-                    {hatSonuc.takt_time.toFixed(1)} sn / adet
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    Günlük Hedef: {hatSonuc.gunluk_hedef.toLocaleString("tr-TR")} adet
+                  <div className="flex items-baseline justify-between mt-1">
+                    <div className="text-3xl font-extrabold text-white">
+                      %{oeeSonuc.oee.toFixed(1)}
+                    </div>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        oeeSonuc.oee >= oeeSonuc.dunya_standardi
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                      }`}
+                    >
+                      {oeeSonuc.oee >= oeeSonuc.dunya_standardi
+                        ? "🏆 Dünya Standardı"
+                        : `Hedef: %${oeeSonuc.dunya_standardi}`}
+                    </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">Hat Verimliliği</div>
-                    <div className="text-sm font-bold text-emerald-300 mt-0.5">
-                      %{hatSonuc.hat_verimliligi.toFixed(1)}
-                    </div>
-                  </div>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">Denge Kaybı</div>
-                    <div className="text-sm font-bold text-amber-300 mt-0.5">
-                      %{hatSonuc.denge_kaybi.toFixed(1)}
-                    </div>
-                  </div>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">Teorik Min. İstasyon</div>
-                    <div className="text-sm font-bold text-white mt-0.5">
-                      {hatSonuc.teorik_min_istasyon} istasyon
-                    </div>
-                  </div>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                    <div className="text-[10px] text-slate-400">Mevcut İstasyon</div>
-                    <div className="text-sm font-bold text-white mt-0.5">
-                      {hatSonuc.istasyon_sayisi} istasyon
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    İstasyon Süreleri &amp; Darboğaz
-                  </h3>
-                  {hatSonuc.istasyonlar.map((ist) => (
+                <div className="space-y-2.5">
+                  {[
+                    { ad: "Kullanılabilirlik (Availability)", deger: oeeSonuc.kullanilabilirlik, renk: "bg-cyan-500" },
+                    { ad: "Performans (Performance)", deger: oeeSonuc.performans, renk: "bg-blue-500" },
+                    { ad: "Kalite (Quality)", deger: oeeSonuc.kalite, renk: "bg-emerald-500" },
+                  ].map((m) => (
                     <div
-                      key={ist.ad}
+                      key={m.ad}
                       className="bg-slate-900 border border-slate-800 rounded-xl p-3"
                     >
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-slate-200">{ist.ad}</span>
-                        <span
-                          className={
-                            ist.darbogaz
-                              ? "text-rose-400 font-bold"
-                              : ist.takt_asti
-                              ? "text-amber-400 font-semibold"
-                              : "text-emerald-400"
-                          }
-                        >
-                          {ist.sure} sn {ist.darbogaz ? "🔴" : "🟢"}
-                        </span>
+                        <span className="font-semibold text-slate-200">{m.ad}</span>
+                        <span className="font-bold text-white">%{m.deger.toFixed(1)}</span>
                       </div>
                       <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
                         <div
-                          className={`h-full ${
-                            ist.darbogaz
-                              ? "bg-rose-500"
-                              : ist.takt_asti
-                              ? "bg-amber-500"
-                              : "bg-emerald-500"
-                          }`}
-                          style={{ width: `${Math.min(100, ist.doluluk)}%` }}
+                          className={`h-full ${m.renk}`}
+                          style={{ width: `${Math.min(100, m.deger)}%` }}
                         />
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-1">
-                        Öncül: {ist.oncul} ·{" "}
-                        {ist.takt_asti
-                          ? `Takt Time'ı ${(ist.sure - hatSonuc.takt_time).toFixed(1)} sn aşıyor!`
-                          : "Takt Time içinde"}
                       </div>
                     </div>
                   ))}
                 </div>
 
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">Net Çalışma</div>
+                    <div className="text-sm font-bold text-white mt-0.5">
+                      {oeeSonuc.calisma_suresi_dk} / {oeeSonuc.planlanan_sure_dk} dk
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">Sağlam / Toplam</div>
+                    <div className="text-sm font-bold text-emerald-300 mt-0.5">
+                      {oeeSonuc.saglam_uretim} / {oeeSonuc.toplam_uretim} adet
+                    </div>
+                  </div>
+                </div>
+
                 <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
+                  <div className="font-bold text-rose-300 mb-1">
+                    🧠 En Büyük Kayıp Alanı
+                  </div>
+                  <p className="text-slate-200">
+                    En yüksek kayıp <strong>{oeeSonuc.en_buyuk_kayip}</strong> kaleminde{" "}
+                    (<strong>%{oeeSonuc.en_buyuk_kayip_orani}</strong>). İyileştirme
+                    (Kaizen / SMED / Bakım) önceliğini buraya vermelisin.
+                  </p>
+                </div>
+              </div>
+            )
+          ) : sagSekme === "hat" ? (
                   <div className="font-bold text-rose-300 mb-1">
                     🧠 Darboğaz Yorumu
                   </div>
