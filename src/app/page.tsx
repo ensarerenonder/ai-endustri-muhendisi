@@ -728,9 +728,7 @@ export default function Home() {
       icerikHtml = `<p class="note">Bu rapor aktif modül (<strong>${sagSekme.toUpperCase()}</strong>) ve son mühendislik değerlendirmesini içerir.</p>`;
     }
 
-    const pencere = window.open("", "_blank", "width=900,height=700");
-    if (!pencere) return;
-    pencere.document.write(`
+    const raporHtml = `
       <!doctype html>
       <html lang="tr">
       <head>
@@ -747,7 +745,6 @@ export default function Home() {
           th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
           th { background: #f1f5f9; font-weight: bold; }
           .ai-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; font-size: 12px; white-space: pre-wrap; margin-top: 16px; }
-          @media print { button { display: none; } }
         </style>
       </head>
       <body>
@@ -756,15 +753,38 @@ export default function Home() {
             <h1>⚙️ AI Endüstri Mühendisi — Yönetici Raporu</h1>
             <div class="meta">Oluşturulma: ${tarih} | Modül: ${sagSekme.toUpperCase()}</div>
           </div>
-          <button onclick="window.print()" style="padding:8px 14px;background:#0284c7;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;">🖨️ PDF / Yazdır</button>
         </header>
         ${icerikHtml}
         <h3>AI Mühendis Değerlendirmesi</h3>
         <div class="ai-box">${sonBotMesaji.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
       </body>
       </html>
-    `);
-    pencere.document.close();
+    `;
+
+    // Pop-up engelleyicisine takılmadan doğrudan yazdırma / PDF kaydetme penceresini aç
+    const mevcutIframe = document.getElementById("pdf-rapor-iframe");
+    if (mevcutIframe) mevcutIframe.remove();
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "pdf-rapor-iframe";
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc) return;
+    doc.open();
+    doc.write(raporHtml);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    }, 250);
   }
 
   return (
