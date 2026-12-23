@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import re
 import time
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -173,8 +174,8 @@ def analiz_et(istek: MesajIstegi):
     Sen Claude gibi adım adım düşünen, kıdemli bir Endüstri Mühendisi yapay zeka asistanısın.
     Önceki sohbet geçmişini dikkate al! Eğer kullanıcı "peki tişört kârı 150 olursa?" gibi
     bir önceki problemi değiştiren bir 'What-If' (duyarlılık) sorusu sorarsa, önceki sayıları
-    hatırla, sadece değişen parametreyi güncelle ve yeni optimizasyon modelini çıkar.
-    Eğer kullanıcı bir görsel veya PDF dosyası eklediyse, dosya doğrudan sana iletilmiştir; ASLA "dosyayı göremiyorum" deme, içindeki yazıları/tabloları okuyup doğrudan analiz et.
+        Eğer kullanıcı bir görsel veya PDF dosyası eklediyse, dosya doğrudan sana iletilmiştir; ASLA "dosyayı göremiyorum" deme, içindeki yazıları/tabloları okuyup doğrudan analiz et.
+    Matematiksel ifadelerde LaTeX (\\frac, \\alpha, \\times vb.) KULLANMA; bunun yerine düz metin sembolleri (α, ×, /, <=, >=) kullan.
     SADECE geçerli JSON döndür:
     1) Eğer mesaj sayısal bir ÜRETİM OPTİMİZASYONU problemi veya önceki problemin güncellemesi ise:
     {
@@ -228,10 +229,12 @@ def analiz_et(istek: MesajIstegi):
                 "yanit": "⚠️ Dosya verisi (base64) sunucuya ulaşmadı. Lütfen sayfayı yenileyip (Ctrl+F5) tekrar deneyin.",
             }
 
-        model_adaylari = [
-            os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-            "gemini-3.8-flash",
-        ]
+        ortam_modeli = os.getenv("GEMINI_MODEL", "").strip()
+        model_adaylari = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+        if ortam_modeli and ortam_modeli not in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
+            if ortam_modeli not in model_adaylari:
+                model_adaylari.insert(0, ortam_modeli)
+
         response = None
         son_hata = None
 
@@ -266,7 +269,12 @@ def analiz_et(istek: MesajIstegi):
         if temiz_metin.startswith("```"):
             temiz_metin = temiz_metin.strip("`").removeprefix("json").strip()
 
-        veri = json.loads(temiz_metin)
+        try:
+            veri = json.loads(temiz_metin)
+        except json.JSONDecodeError:
+            # Gemini matematiksel ifade için geçersiz \escape (\alpha, \frac vb.) üretirse güvenle kaçır
+            duzeltilmis = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', temiz_metin)
+            veri = json.loads(duzeltilmis)
 
         if veri.get("tip") == "optimizasyon" and veri.get("model"):
             sonuc = or_tools_coz(veri["model"])
