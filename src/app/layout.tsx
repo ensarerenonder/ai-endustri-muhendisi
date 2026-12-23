@@ -1,31 +1,31 @@
 import type { Metadata } from "next";
-import { Analytics } from "@vercel/analytics/react";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-title: "AI Endüstri Mühendisi — Üretim Optimizasyonu & Darboğaz Analizi",
-description:
-"Doğal dil sohbeti, tam sayı optimizasyon modeli, makine doluluk grafiği ve darboğaz analizi sunan yapay zeka endüstri mühendisliği asistanı.",
-openGraph: {
-title: "AI Endüstri Mühendisi",
-description:
-"Üretim planlama, SMED, Kaizen ve darboğaz analizi için canlı optimizasyon platformu.",
-type: "website",
-locale: "tr_TR",
-},
+  title: "AI Endüstri Mühendisi — Üretim Optimizasyonu & Darboğaz Analizi",
+  description:
+    "Doğal dil sohbeti, tam sayı optimizasyon modeli, makine doluluk grafiği ve darboğaz analizi sunan yapay zeka endüstri mühendisliği asistanı.",
+  openGraph: {
+    title: "AI Endüstri Mühendisi",
+    description:
+      "Üretim planlama, SMED, Kaizen ve darboğaz analizi için canlı optimizasyon platformu.",
+    type: "website",
+    locale: "tr_TR",
+  },
 };
 
 export default function RootLayout({
-children,
+  children,
 }: {
-children: any;
+  children: React.ReactNode;
 }) {
-return (
-
-
-{children}
-
-
-
-);
+  return (
+    <html lang="tr">
+      <body>
+        {children}
+        <Analytics />
+      </body>
+    </html>
+  );
 }
