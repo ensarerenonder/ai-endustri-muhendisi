@@ -117,7 +117,13 @@ export default function Home() {
         const dataUrl = String(ev.target?.result || "");
         const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
         if (!base64) return;
-        const mimeTipi = file.type || (isPdf ? "application/pdf" : "image/jpeg");
+        let mimeTipi = file.type;
+        if (!mimeTipi) {
+          if (isPdf) mimeTipi = "application/pdf";
+          else if (dosyaAdi.endsWith(".png")) mimeTipi = "image/png";
+          else if (dosyaAdi.endsWith(".webp")) mimeTipi = "image/webp";
+          else mimeTipi = "image/jpeg";
+        }
         gonder(
           `"${file.name}" dosyasını incele. İçinde üretim optimizasyonu problemi veya tablo varsa en kârlı üretim planı ile darboğaz analizini çıkar; yoksa içeriği özetle ve açıkla.`,
           { base64, mimeTipi, ad: file.name }
