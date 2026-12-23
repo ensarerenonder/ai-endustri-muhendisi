@@ -158,7 +158,7 @@ def or_tools_coz(model_verisi: dict) -> dict:
 
 @app.get("/")
 def ana_sayfa():
-    return {"durum": "çalışıyor", "mesaj": "AI Endüstri Mühendisi API aktif!"}
+    return {"durum": "çalışıyor", "versiyon": "gorsel-v2", "mesaj": "AI Endüstri Mühendisi API aktif!"}
 
 
 @app.post("/api/analiz")
