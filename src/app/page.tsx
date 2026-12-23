@@ -1103,6 +1103,81 @@ export default function Home() {
               </div>
             )
           ) : sagSekme === "oee" ? (
+            !oeeSonuc ? (
+              <div className="space-y-4 text-center py-12 px-2">
+                <div className="text-3xl">🏭</div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Sohbete <em>&quot;OEE analizi yap&quot;</em> yaz veya vardiya
+                  verilerini paylaş; <strong>Kullanılabilirlik</strong>,{" "}
+                  <strong>Performans</strong>, <strong>Kalite</strong> ve{" "}
+                  <strong>Toplam OEE</strong> skoru burada otomatik oluşsun.
+                </p>
+                <button
+                  onClick={() =>
+                    gonder(
+                      "OEE analizi yap: Planlanan üretim süresi 480 dakika, plansız duruş 45 dakika, ideal çevrim süresi 30 saniye, toplam üretim 780 adet, hatalı (fire) üretim 22 adet."
+                    )
+                  }
+                  className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
+                >
+                  🏭 Örnek OEE Analizi Çalıştır
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                    Toplam OEE Skoru
+                  </div>
+                  <div className="text-3xl font-extrabold text-white mt-1">
+                    %{oeeSonuc.oee}
+                  </div>
+                  <div
+                    className={`text-[11px] font-semibold mt-1 ${
+                      oeeSonuc.oee >= oeeSonuc.dunya_standardi
+                        ? "text-emerald-300"
+                        : "text-amber-300"
+                    }`}
+                  >
+                    Dünya Standardı: %{oeeSonuc.dunya_standardi}{" "}
+                    {oeeSonuc.oee >= oeeSonuc.dunya_standardi ? "✅ Üzerinde" : "⚠️ Altında"}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {[
+                    { ad: "Kullanılabilirlik (Availability)", oran: oeeSonuc.kullanilabilirlik, renk: "bg-cyan-500" },
+                    { ad: "Performans (Performance)", oran: oeeSonuc.performans, renk: "bg-amber-500" },
+                    { ad: "Kalite (Quality)", oran: oeeSonuc.kalite, renk: "bg-emerald-500" },
+                  ].map((item) => (
+                    <div
+                      key={item.ad}
+                      className="bg-slate-900 border border-slate-800 rounded-xl p-3"
+                    >
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-semibold text-slate-200">{item.ad}</span>
+                        <span className="font-bold text-white">%{item.oran}</span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${item.renk}`}
+                          style={{ width: `${Math.min(100, item.oran)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
+                  <div className="font-bold text-rose-300 mb-1">
+                    🧠 En Büyük Kayıp Alanı
+                  </div>
+                  <p className="text-slate-200">
+                    <strong>{oeeSonuc.en_buyuk_kayip}</strong> (%{oeeSonuc.en_buyuk_kayip_orani} kayıp).
+                    Sağlam üretim: <strong>{oeeSonuc.saglam_uretim}</strong> / {oeeSonuc.toplam_uretim} adet.
+                  </p>
+                </div>
+              </div>
             )
           ) : sagSekme === "abc" ? (
             !abcSonuc ? (
