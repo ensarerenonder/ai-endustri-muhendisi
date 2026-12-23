@@ -88,6 +88,7 @@ type OeeSonucu = {
   dunya_standardi: number;
   en_buyuk_kayip: string;
   en_buyuk_kayip_orani: number;
+  uyarilar?: string[];
 };
 
 type CpmGorev = {
@@ -106,6 +107,7 @@ type CpmSonucu = {
   proje_suresi: number;
   kritik_yol: string[];
   gorevler: CpmGorev[];
+  uyarilar?: string[];
 };
 
 type SohbetKaydi = {
@@ -260,6 +262,10 @@ export default function Home() {
   const [girdi, setGirdi] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sonuc, setSonuc] = useState<OptimizasyonSonucu | null>(null);
+  const [bazSenaryo, setBazSenaryo] = useState<{
+    etiket: string;
+    sonuc: OptimizasyonSonucu;
+  } | null>(null);
   const [kopyalandi, setKopyalandi] = useState(false);
   const [apiModalAcik, setApiModalAcik] = useState(false);
   const [kullaniciApiKey, setKullaniciApiKey] = useState("");
@@ -363,6 +369,7 @@ export default function Home() {
       },
     ]);
     setSonuc(null);
+    setBazSenaryo(null);
     setSonGorsel(null);
     setBekleyenDosya(null);
     setGecmisPanelAcik(false);
@@ -914,7 +921,7 @@ export default function Home() {
               </span>
             </h1>
             <p className="text-xs text-slate-400">
-              Next.js + FastAPI + Gemini + İnteraktif Grafik &amp; Optimizasyon
+              Üretim problemini yaz, hesaplayıp grafikle göstereyim.
             </p>
           </div>
         </div>
@@ -1234,10 +1241,10 @@ export default function Home() {
 
         {/* Sağ: Canlı Optimizasyon & Grafik Paneli */}
         <aside className="w-full lg:w-[420px] border-t lg:border-t-0 lg:border-l border-slate-800/80 bg-slate-950/60 p-5 overflow-y-auto space-y-4">
-          <div className="flex flex-wrap items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <div className="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setSagSekme("opt")}
-              className={`flex-1 min-w-[54px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "opt"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -1247,7 +1254,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("eoq")}
-              className={`flex-1 min-w-[46px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "eoq"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -1257,7 +1264,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("abc")}
-              className={`flex-1 min-w-[46px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "abc"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -1267,17 +1274,17 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("hat")}
-              className={`flex-1 min-w-[44px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "hat"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              ⚡ Hat
+              ⚡ Hat Analizi
             </button>
             <button
               onClick={() => setSagSekme("oee")}
-              className={`flex-1 min-w-[46px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "oee"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -1287,7 +1294,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("cpm")}
-              className={`flex-1 min-w-[48px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "cpm"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
@@ -1297,13 +1304,13 @@ export default function Home() {
             </button>
             <button
               onClick={() => setSagSekme("kuyruk")}
-              className={`flex-1 min-w-[54px] py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`col-span-2 py-1.5 rounded-lg text-[10px] font-semibold transition ${
                 sagSekme === "kuyruk"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              🚶 M/M/1
+              🚶 M/M/1 Kuyruk
             </button>
           </div>
 
@@ -1699,6 +1706,14 @@ export default function Home() {
                     Sağlam üretim: <strong>{oeeSonuc.saglam_uretim}</strong> / {oeeSonuc.toplam_uretim} adet.
                   </p>
                 </div>
+
+                {oeeSonuc.uyarilar && oeeSonuc.uyarilar.length > 0 && (
+                  <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200 space-y-1">
+                    {oeeSonuc.uyarilar.map((u, i) => (
+                      <div key={i}>⚠️ {u}</div>
+                    ))}
+                  </div>
+                )}
               </div>
             )
           ) : sagSekme === "abc" ? (
@@ -1829,7 +1844,7 @@ export default function Home() {
                 </div>
 
                 <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {abcSonuc.kalemler.map((k) => (
+                  {cpmSonuc.gorevler.map((g) => (
                     <div
                       key={k.ad}
                       className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs"
@@ -1858,12 +1873,13 @@ export default function Home() {
                   ))}
                 </div>
 
-                <button
-                  onClick={abcExcelIndir}
-                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
-                >
-                  📥 ABC Raporunu Excel İndir (.xlsx)
-                </button>
+                {cpmSonuc.uyarilar && cpmSonuc.uyarilar.length > 0 && (
+                  <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200 space-y-1">
+                    {cpmSonuc.uyarilar.map((u, i) => (
+                      <div key={i}>⚠️ {u}</div>
+                    ))}
+                  </div>
+                )}
               </div>
             )
           ) : sagSekme === "eoq" ? (
@@ -2087,16 +2103,116 @@ export default function Home() {
           ) : (
             <>
               <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                  Maksimum Toplam Kâr
-                </div>
-                <div className="text-2xl font-extrabold text-white mt-1">
-                  {sonuc.max_kar.toLocaleString("tr-TR", {
-                    minimumFractionDigits: 2,
-                  })}{" "}
-                  TL
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                      Maksimum Toplam Kâr
+                    </div>
+                    <div className="text-2xl font-extrabold text-white mt-1">
+                      {sonuc.max_kar.toLocaleString("tr-TR", {
+                        minimumFractionDigits: 2,
+                      })}{" "}
+                      TL
+                    </div>
+                  </div>
+                  <button
+                    onClick={() =>
+                      setBazSenaryo({ etiket: "Senaryo A (Baz)", sonuc })
+                    }
+                    title="Mevcut sonucu baz senaryo olarak sabitle ve yeni değişikliklerle karşılaştır"
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-cyan-500/40 text-[10px] font-semibold text-cyan-200 transition shrink-0"
+                  >
+                    {bazSenaryo ? "🔄 Bazı Güncelle" : "📌 Senaryo A Kaydet"}
+                  </button>
                 </div>
               </div>
+
+              {bazSenaryo && (
+                <div className="bg-slate-900/90 border border-cyan-500/35 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-cyan-300">
+                      🧪 Senaryo Karşılaştırma (A vs B)
+                    </span>
+                    <button
+                      onClick={() => setBazSenaryo(null)}
+                      className="text-[10px] text-slate-400 hover:text-rose-400 transition"
+                    >
+                      Kapat ✕
+                    </button>
+                  </div>
+                  {(() => {
+                    const bazKar = bazSenaryo.sonuc.max_kar;
+                    const yeniKar = sonuc.max_kar;
+                    const fark = yeniKar - bazKar;
+                    const yuzdeFark = bazKar > 0 ? (fark / bazKar) * 100 : 0;
+                    const ayni = Math.abs(fark) < 0.01;
+                    const bazDarbogaz =
+                      bazSenaryo.sonuc.darbogazlar?.[0]?.makine || "Yok";
+                    const yeniDarbogaz = sonuc.darbogazlar?.[0]?.makine || "Yok";
+                    return (
+                      <>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+                            <div className="text-[10px] text-slate-400">
+                              Senaryo A (Baz)
+                            </div>
+                            <div className="font-bold text-slate-200 mt-0.5">
+                              {bazKar.toLocaleString("tr-TR", {
+                                maximumFractionDigits: 0,
+                              })}{" "}
+                              TL
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                              Darboğaz: {bazDarbogaz}
+                            </div>
+                          </div>
+                          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+                            <div className="text-[10px] text-slate-400">
+                              Senaryo B (Yeni)
+                            </div>
+                            <div className="font-bold text-white mt-0.5">
+                              {yeniKar.toLocaleString("tr-TR", {
+                                maximumFractionDigits: 0,
+                              })}{" "}
+                              TL
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                              Darboğaz: {yeniDarbogaz}
+                            </div>
+                          </div>
+                        </div>
+                        <div
+                          className={`rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between border ${
+                            ayni
+                              ? "bg-slate-800/60 border-slate-700 text-slate-300"
+                              : fark > 0
+                              ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-300"
+                              : "bg-rose-950/50 border-rose-500/40 text-rose-300"
+                          }`}
+                        >
+                          <span>
+                            {ayni
+                              ? "ℹ️ Sonuçlar aynı — sohbette bir What-If sorusu sor!"
+                              : fark > 0
+                              ? "📈 Kâr Artışı"
+                              : "📉 Kâr Azalışı"}
+                          </span>
+                          {!ayni && (
+                            <span>
+                              {fark > 0 ? "+" : ""}
+                              {fark.toLocaleString("tr-TR", {
+                                maximumFractionDigits: 0,
+                              })}{" "}
+                              TL ({fark > 0 ? "+" : ""}
+                              {yuzdeFark.toFixed(1)}%)
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
 
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
