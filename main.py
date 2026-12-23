@@ -341,11 +341,97 @@ def oee_hesapla(veri: dict) -> dict:
     }
 
 
+def cpm_hesapla(veri: dict) -> dict:
+    """
+    CPM (Critical Path Method / Kritik Yol Yöntemi) hesaplar.
+    Girdi: {
+      "gorevler": [{"ad": "A", "sure": 5, "onculler": []}]
+    }
+    """
+    ham = veri.get("gorevler", [])
+    if not ham:
+        return {"uygun": False, "hata": "Görev listesi bulunamadı."}
+
+    gorevler = {}
+    for g in ham:
+        ad = str(g.get("ad", "")).strip()
+        sure = float(g.get("sure", 0) or 0)
+        onculler = g.get("onculler", [])
+        if isinstance(onculler, str):
+            onculler = [x.strip() for x in onculler.split(",") if x.strip() and x.strip() != "-"]
+        elif isinstance(onculler, list):
+            onculler = [str(x).strip() for x in onculler if str(x).strip() and str(x).strip() != "-"]
+        if ad and sure >= 0:
+            gorevler[ad] = {"ad": ad, "sure": sure, "onculler": onculler, "ardillar": []}
+
+    if not gorevler:
+        return {"uygun": False, "hata": "Geçerli görev bulunamadı."}
+
+    for ad, info in gorevler.items():
+        gecerli_onculler = [o for o in info["onculler"] if o in gorevler]
+        info["onculler"] = gecerli_onculler
+        for o in gecerli_onculler:
+            gorevler[o]["ardillar"].append(ad)
+
+    # Topolojik sıralama (Kahn)
+    giris_sayisi = {ad: len(info["onculler"]) for ad, info in gorevler.items()}
+    kuyruk = [ad for ad, d in giris_sayisi.items() if d == 0]
+    sira = []
+    while kuyruk:
+        u = kuyruk.pop(0)
+        sira.append(u)
+        for v in gorevler[u]["ardillar"]:
+            giris_sayisi[v] -= 1
+            if giris_sayisi[v] == 0:
+                kuyruk.append(v)
+
+    if len(sira) != len(gorevler):
+        return {"uygun": False, "hata": "Görevler arasında döngüsel bağımlılık var."}
+
+    # İleri Geçiş (ES, EF)
+    for ad in sira:
+        g = gorevler[ad]
+        g["es"] = max((gorevler[o]["ef"] for o in g["onculler"]), default=0.0)
+        g["ef"] = g["es"] + g["sure"]
+
+    proje_suresi = max(g["ef"] for g in gorevler.values())
+
+    # Geri Geçiş (LS, LF, Bolluk)
+    for ad in reversed(sira):
+        g = gorevler[ad]
+        g["lf"] = min((gorevler[v]["ls"] for v in g["ardillar"]), default=proje_suresi)
+        g["ls"] = g["lf"] - g["sure"]
+        g["bolluk"] = round(g["ls"] - g["es"], 2)
+        g["kritik"] = abs(g["bolluk"]) < 1e-6
+
+    kritik_yol = [ad for ad in sira if gorevler[ad]["kritik"]]
+    sonuc_listesi = [
+        {
+            "ad": ad,
+            "sure": round(gorevler[ad]["sure"], 2),
+            "es": round(gorevler[ad]["es"], 2),
+            "ef": round(gorevler[ad]["ef"], 2),
+            "ls": round(gorevler[ad]["ls"], 2),
+            "lf": round(gorevler[ad]["lf"], 2),
+            "bolluk": gorevler[ad]["bolluk"],
+            "kritik": gorevler[ad]["kritik"],
+        }
+        for ad in sira
+    ]
+
+    return {
+        "uygun": True,
+        "proje_suresi": round(proje_suresi, 2),
+        "kritik_yol": kritik_yol,
+        "gorevler": sonuc_listesi,
+    }
+
+
 @app.get("/")
 def ana_sayfa():
     return {
         "durum": "çalışıyor",
-        "versiyon": "tam-v7-opt-eoq-abc-hat-oee-byok",
+        "versiyon": "tam-v8-opt-eoq-abc-hat-oee-cpm-kuyruk",
         "mesaj": "AI Endüstri Mühendisi API aktif!",
     }
 
@@ -423,7 +509,27 @@ def analiz_et(istek: MesajIstegi):
         "hatali_uretim": 22
       }
     }
-    6) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
+    6) Eğer mesaj veya yüklenen Excel/CSV dosyası bir CPM (Kritik Yol / Proje Yönetimi) problemi ise:
+    {
+      "tip": "cpm",
+      "yanit": "Proje görevlerini modelledim ve sağdaki CPM panelinde Kritik Yolu buldum!",
+      "cpm": {
+        "gorevler": [
+          {"ad": "A", "sure": 4, "onculler": []},
+          {"ad": "B", "sure": 6, "onculler": ["A"]}
+        ]
+      }
+    }
+    7) Eğer mesaj bir Kuyruk Teorisi (M/M/1) problemi ise:
+    {
+      "tip": "kuyruk",
+      "yanit": "Kuyruk teorisi (M/M/1) parametrelerini sağdaki Kuyruk paneline aktardım!",
+      "kuyruk": {
+        "lambda_hiz": 12,
+        "mu_hiz": 15
+      }
+    }
+    8) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
     {
       "tip": "sohbet",
       "yanit": "Net, adım adım sayısal çözümlü ve profesyonel mühendislik cevabın buraya..."
@@ -548,6 +654,21 @@ def analiz_et(istek: MesajIstegi):
                 "tip": "oee",
                 "yanit": veri.get("yanit", "OEE analizi tamamlandı."),
                 "oee": oee_sonuc,
+            }
+
+        if veri.get("tip") == "cpm" and veri.get("cpm"):
+            cpm_sonuc = cpm_hesapla(veri["cpm"])
+            return {
+                "tip": "cpm",
+                "yanit": veri.get("yanit", "CPM (Kritik Yol) analizi tamamlandı."),
+                "cpm": cpm_sonuc,
+            }
+
+        if veri.get("tip") == "kuyruk" and veri.get("kuyruk"):
+            return {
+                "tip": "kuyruk",
+                "yanit": veri.get("yanit", "Kuyruk teorisi (M/M/1) verileri sağ panele aktarıldı."),
+                "kuyruk": veri["kuyruk"],
             }
 
         return {
