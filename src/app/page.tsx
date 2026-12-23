@@ -191,7 +191,6 @@ export default function Home() {
 
   useEffect(() => {
     if (!aktifSohbetId) return;
-    // Sadece ilk karşılama mesajı varsa gereksiz yere boş sohbet kaydetme
     if (mesajlar.length <= 1) return;
 
     const ilkKullaniciMesaji = mesajlar.find((m) => m.rol === "user");
@@ -286,7 +285,6 @@ export default function Home() {
     setBekleyenDosya(null);
     setYukleniyor(true);
 
-    // Takip mesajları için görseli hafızada tut
     let gonderilecekBase64 = aktifDosya?.base64;
     let gonderilecekTip = aktifDosya?.mimeTipi;
     let gonderilecekAd = aktifDosya?.ad;
@@ -546,7 +544,7 @@ export default function Home() {
               </span>
             </h1>
             <p className="text-xs text-slate-400">
-              Next.js + FastAPI + Gemini + Tam Sayı Optimizasyon
+              Next.js + FastAPI + Gemini + İnteraktif Grafik &amp; Optimizasyon
             </p>
           </div>
         </div>
@@ -860,8 +858,8 @@ export default function Home() {
           </form>
         </main>
 
-        {/* Sağ: Canlı Optimizasyon & Darboğaz Paneli */}
-        <aside className="w-full lg:w-[400px] border-t lg:border-t-0 lg:border-l border-slate-800/80 bg-slate-950/60 p-5 overflow-y-auto space-y-4">
+        {/* Sağ: Canlı Optimizasyon & Grafik Paneli */}
+        <aside className="w-full lg:w-[420px] border-t lg:border-t-0 lg:border-l border-slate-800/80 bg-slate-950/60 p-5 overflow-y-auto space-y-4">
           <div className="flex flex-wrap items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setSagSekme("opt")}
@@ -1053,7 +1051,7 @@ export default function Home() {
                   Sohbete <em>&quot;CPM analizi yap&quot;</em> yazıp görevleri,
                   sürelerini ve öncül ilişkilerini paylaş;{" "}
                   <strong>Proje Süresi</strong>, <strong>Kritik Yol</strong> ve{" "}
-                  <strong>Bolluk (Slack)</strong> süreleri burada otomatik oluşsun.
+                  <strong>Gantt Şeması</strong> burada otomatik oluşsun.
                 </p>
                 <button
                   onClick={() =>
@@ -1080,7 +1078,46 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                {/* İnteraktif Gantt Şeması */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-300">
+                    <span>📊 Gantt Zaman Çizelgesi</span>
+                    <span className="text-rose-300">■ Kritik ■ Normal</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {cpmSonuc.gorevler.map((g) => {
+                      const solYuzde = (g.es / cpmSonuc.proje_suresi) * 100;
+                      const genislikYuzde = Math.max(
+                        4,
+                        (g.sure / cpmSonuc.proje_suresi) * 100
+                      );
+                      return (
+                        <div key={g.ad} className="space-y-0.5">
+                          <div className="flex justify-between text-[10px] text-slate-300">
+                            <span className="font-semibold">{g.ad}</span>
+                            <span className="text-slate-400">
+                              {g.es} → {g.ef}
+                            </span>
+                          </div>
+                          <div className="w-full h-3.5 bg-slate-950 rounded relative overflow-hidden">
+                            <div
+                              title={`${g.ad}: ES=${g.es}, EF=${g.ef}, Bolluk=${g.bolluk}`}
+                              className={`h-full rounded absolute top-0 ${
+                                g.kritik ? "bg-rose-500" : "bg-cyan-500"
+                              }`}
+                              style={{
+                                left: `${solYuzde}%`,
+                                width: `${genislikYuzde}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                   {cpmSonuc.gorevler.map((g) => (
                     <div
                       key={g.ad}
@@ -1104,6 +1141,112 @@ export default function Home() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            )
+          ) : sagSekme === "hat" ? (
+            !hatSonuc ? (
+              <div className="space-y-4 text-center py-12 px-2">
+                <div className="text-3xl">⚡</div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Sohbete <em>&quot;Hat dengeleme analizi yap&quot;</em> yaz veya
+                  Excel/CSV yükle; <strong>Takt Time</strong> grafiği ve darboğaz
+                  istasyon burada otomatik oluşsun.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                    Takt Time (Hedef Çevrim)
+                  </div>
+                  <div className="text-2xl font-extrabold text-white mt-1">
+                    {hatSonuc.takt_time} sn / birim
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-1">
+                    Hat Verimliliği: <strong className="text-emerald-300">%{hatSonuc.hat_verimliligi}</strong> · Denge Kaybı: %{hatSonuc.denge_kaybi}
+                  </div>
+                </div>
+
+                {/* İnteraktif Takt Time Sütun Grafiği */}
+                {(() => {
+                  const maxSure = Math.max(
+                    hatSonuc.takt_time * 1.15,
+                    ...hatSonuc.istasyonlar.map((i) => i.sure)
+                  );
+                  const w = 340;
+                  const h = 140;
+                  const padB = 22;
+                  const chartH = h - padB - 10;
+                  const barW = Math.min(44, (w - 20) / hatSonuc.istasyonlar.length - 8);
+                  const taktY = 10 + chartH - (hatSonuc.takt_time / maxSure) * chartH;
+
+                  return (
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+                      <div className="flex justify-between text-[10px] font-bold text-slate-300 mb-2">
+                        <span>📊 İstasyon Süreleri vs Takt Time</span>
+                        <span className="text-rose-400">--- Takt ({hatSonuc.takt_time}s)</span>
+                      </div>
+                      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible">
+                        {hatSonuc.istasyonlar.map((ist, idx) => {
+                          const barH = (ist.sure / maxSure) * chartH;
+                          const x = 14 + idx * ((w - 20) / hatSonuc.istasyonlar.length);
+                          const y = 10 + chartH - barH;
+                          return (
+                            <g key={ist.ad}>
+                              <rect
+                                x={x}
+                                y={y}
+                                width={barW}
+                                height={barH}
+                                rx={4}
+                                className={
+                                  ist.takt_asti ? "fill-rose-500" : "fill-cyan-500"
+                                }
+                              />
+                              <text
+                                x={x + barW / 2}
+                                y={y - 3}
+                                textAnchor="middle"
+                                className="fill-slate-200 text-[9px] font-bold"
+                              >
+                                {ist.sure}
+                              </text>
+                              <text
+                                x={x + barW / 2}
+                                y={h - 6}
+                                textAnchor="middle"
+                                className="fill-slate-400 text-[8px]"
+                              >
+                                {ist.ad.slice(0, 6)}
+                              </text>
+                            </g>
+                          );
+                        })}
+                        <line
+                          x1={0}
+                          x2={w}
+                          y1={taktY}
+                          y2={taktY}
+                          stroke="#fb7185"
+                          strokeWidth="1.5"
+                          strokeDasharray="4 3"
+                        />
+                      </svg>
+                    </div>
+                  );
+                })()}
+
+                <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
+                  <div className="font-bold text-rose-300 mb-1">
+                    🧠 Darboğaz Yorumu
+                  </div>
+                  <p className="text-slate-200">
+                    En yavaş (darboğaz) istasyon:{" "}
+                    <strong>{hatSonuc.darbogaz_istasyon}</strong> (
+                    <strong>{hatSonuc.darbogaz_sure} sn</strong>). Teorik minimum
+                    istasyon sayısı: <strong>{hatSonuc.teorik_min_istasyon}</strong>.
+                  </p>
                 </div>
               </div>
             )
@@ -1191,7 +1334,7 @@ export default function Home() {
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Sol taraftan bir <strong>Excel/CSV</strong> ürün listesi yükle veya
                   sohbete <em>&quot;ABC envanter analizi yap&quot;</em> yaz; A/B/C
-                  sınıflandırması ve Pareto dağılımı burada otomatik oluşsun.
+                  sınıflandırması ve <strong>Pareto Eğrisi</strong> burada otomatik oluşsun.
                 </p>
               </div>
             ) : (
@@ -1207,6 +1350,86 @@ export default function Home() {
                     TL
                   </div>
                 </div>
+
+                {/* İnteraktif Pareto Grafiği */}
+                {(() => {
+                  const ilk = abcSonuc.kalemler.slice(0, 10);
+                  const maxDeger = Math.max(...ilk.map((k) => k.yillik_deger), 1);
+                  const w = 340;
+                  const h = 140;
+                  const padB = 20;
+                  const chartH = h - padB - 10;
+                  const step = (w - 20) / ilk.length;
+                  const barW = Math.max(10, step - 6);
+                  const polylinePts = ilk
+                    .map((k, idx) => {
+                      const cx = 10 + idx * step + barW / 2;
+                      const cy = 10 + chartH - (k.kumulatif / 100) * chartH;
+                      return `${cx},${cy}`;
+                    })
+                    .join(" ");
+
+                  return (
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+                      <div className="flex justify-between text-[10px] font-bold text-slate-300 mb-2">
+                        <span>📈 Pareto Eğrisi (İlk {ilk.length} Ürün)</span>
+                        <span className="text-amber-300">● Kümülatif %</span>
+                      </div>
+                      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36">
+                        {ilk.map((k, idx) => {
+                          const barH = (k.yillik_deger / maxDeger) * chartH;
+                          const x = 10 + idx * step;
+                          const y = 10 + chartH - barH;
+                          return (
+                            <rect
+                              key={k.ad}
+                              x={x}
+                              y={y}
+                              width={barW}
+                              height={barH}
+                              rx={3}
+                              className={
+                                k.sinif === "A"
+                                  ? "fill-rose-500/80"
+                                  : k.sinif === "B"
+                                  ? "fill-amber-500/80"
+                                  : "fill-emerald-500/80"
+                              }
+                            />
+                          );
+                        })}
+                        <polyline
+                          fill="none"
+                          stroke="#fbbf24"
+                          strokeWidth="2"
+                          points={polylinePts}
+                        />
+                        {ilk.map((k, idx) => {
+                          const cx = 10 + idx * step + barW / 2;
+                          const cy = 10 + chartH - (k.kumulatif / 100) * chartH;
+                          return (
+                            <circle
+                              key={`pt-${k.ad}`}
+                              cx={cx}
+                              cy={cy}
+                              r={2.5}
+                              fill="#fef08a"
+                            />
+                          );
+                        })}
+                        <line
+                          x1={0}
+                          x2={w}
+                          y1={10 + chartH * 0.2}
+                          y2={10 + chartH * 0.2}
+                          stroke="#94a3b8"
+                          strokeWidth="0.7"
+                          strokeDasharray="3 3"
+                        />
+                      </svg>
+                    </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-3 gap-2">
                   {(["A", "B", "C"] as const).map((s) => (
@@ -1231,7 +1454,7 @@ export default function Home() {
                   ))}
                 </div>
 
-                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                   {abcSonuc.kalemler.map((k) => (
                     <div
                       key={k.ad}
@@ -1352,6 +1575,90 @@ export default function Home() {
                         </div>
                       </div>
 
+                      {/* İnteraktif EOQ Maliyet Eğrisi Grafiği */}
+                      {(() => {
+                        const w = 340;
+                        const h = 135;
+                        const chartH = h - 22;
+                        const noktalar = 18;
+                        const minQ = qStar * 0.35;
+                        const maxQ = qStar * 2.0;
+                        const qList = Array.from(
+                          { length: noktalar },
+                          (_, i) => minQ + (i / (noktalar - 1)) * (maxQ - minQ)
+                        );
+                        const tcVals = qList.map((q) => (D / q) * S + (q / 2) * H);
+                        const maxTC = Math.max(...tcVals);
+                        const toX = (q: number) =>
+                          12 + ((q - minQ) / (maxQ - minQ)) * (w - 24);
+                        const toY = (val: number) =>
+                          10 + chartH - (val / maxTC) * chartH;
+
+                        const siparişPath = qList
+                          .map((q) => `${toX(q)},${toY((D / q) * S)}`)
+                          .join(" ");
+                        const tutmaPath = qList
+                          .map((q) => `${toX(q)},${toY((q / 2) * H)}`)
+                          .join(" ");
+                        const toplamPath = qList
+                          .map((q, i) => `${toX(q)},${toY(tcVals[i])}`)
+                          .join(" ");
+
+                        return (
+                          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+                            <div className="flex justify-between text-[10px] font-bold text-slate-300 mb-2">
+                              <span>📉 EOQ Maliyet Eğrisi</span>
+                              <span className="text-cyan-300">
+                                — Toplam · <span className="text-amber-300">— Sipariş</span> · <span className="text-emerald-300">— Tutma</span>
+                              </span>
+                            </div>
+                            <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-32">
+                              <polyline
+                                fill="none"
+                                stroke="#fbbf24"
+                                strokeWidth="1.5"
+                                points={siparişPath}
+                              />
+                              <polyline
+                                fill="none"
+                                stroke="#34d399"
+                                strokeWidth="1.5"
+                                points={tutmaPath}
+                              />
+                              <polyline
+                                fill="none"
+                                stroke="#22d3ee"
+                                strokeWidth="2.2"
+                                points={toplamPath}
+                              />
+                              <circle
+                                cx={toX(qStar)}
+                                cy={toY(toplamMaliyet)}
+                                r={3.5}
+                                fill="#ffffff"
+                              />
+                              <line
+                                x1={toX(qStar)}
+                                x2={toX(qStar)}
+                                y1={toY(toplamMaliyet)}
+                                y2={h - 12}
+                                stroke="#94a3b8"
+                                strokeWidth="1"
+                                strokeDasharray="3 3"
+                              />
+                              <text
+                                x={toX(qStar)}
+                                y={h - 2}
+                                textAnchor="middle"
+                                className="fill-cyan-300 text-[9px] font-bold"
+                              >
+                                Q*={Math.round(qStar)}
+                              </text>
+                            </svg>
+                          </div>
+                        );
+                      })()}
+
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
                           <div className="text-[10px] text-slate-400">
@@ -1388,27 +1695,6 @@ export default function Home() {
                             TL
                           </div>
                         </div>
-                      </div>
-
-                      <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5 text-[11px] text-slate-300 leading-relaxed">
-                        <span className="font-bold text-cyan-300">
-                          Denge Kontrolü:
-                        </span>{" "}
-                        Optimal noktada yıllık sipariş maliyeti (
-                        <strong>
-                          {toplamSiparisMaliyeti.toLocaleString("tr-TR", {
-                            maximumFractionDigits: 0,
-                          })}{" "}
-                          TL
-                        </strong>
-                        ) ile elde tutma maliyeti (
-                        <strong>
-                          {toplamTutmaMaliyeti.toLocaleString("tr-TR", {
-                            maximumFractionDigits: 0,
-                          })}{" "}
-                          TL
-                        </strong>
-                        ) birbirine eşittir.
                       </div>
                     </>
                   ) : (
