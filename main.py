@@ -281,11 +281,71 @@ def hat_dengeleme_coz(veri: dict) -> dict:
     }
 
 
+def oee_hesapla(veri: dict) -> dict:
+    """
+    OEE (Overall Equipment Effectiveness / Genel Ekipman Etkinliği) hesaplar.
+    Girdi: {
+      "planlanan_sure_dk": float,
+      "plansiz_durus_dk": float,
+      "ideal_cevrim_sn": float,
+      "toplam_uretim": float,
+      "hatali_uretim": float
+    }
+    """
+    planlanan = float(veri.get("planlanan_sure_dk", 0) or 0)
+    durus = float(veri.get("plansiz_durus_dk", 0) or 0)
+    ideal_sn = float(veri.get("ideal_cevrim_sn", 0) or 0)
+    toplam = float(veri.get("toplam_uretim", 0) or 0)
+    hatali = float(veri.get("hatali_uretim", 0) or 0)
+
+    if planlanan <= 0 or ideal_sn <= 0 or toplam <= 0:
+        return {"uygun": False, "hata": "Planlanan süre, ideal çevrim süresi ve toplam üretim pozitif olmalıdır."}
+
+    calisma_suresi = max(0.0, planlanan - durus)
+    if calisma_suresi <= 0:
+        return {"uygun": False, "hata": "Çalışma süresi 0 veya negatif olamaz."}
+
+    saglam_uretim = max(0.0, toplam - hatali)
+
+    kullanilabilirlik = (calisma_suresi / planlanan) * 100
+    performans = ((ideal_sn * toplam) / (calisma_suresi * 60)) * 100
+    kalite = (saglam_uretim / toplam) * 100
+
+    # Performans teorik olarak %100'ü aşabilir ama OEE raporlamasında genelde %100 ile sınırlanır
+    perf_sinirli = min(100.0, performans)
+    oee = (kullanilabilirlik / 100) * (perf_sinirli / 100) * (kalite / 100) * 100
+
+    kayip_listesi = [
+        {"ad": "Kullanılabilirlik (Duruşlar)", "kayip": round(100 - kullanilabilirlik, 1)},
+        {"ad": "Performans (Hız / Mikro Duruş)", "kayip": round(100 - perf_sinirli, 1)},
+        {"ad": "Kalite (Fire / Hurda)", "kayip": round(100 - kalite, 1)},
+    ]
+    en_buyuk_kayip = max(kayip_listesi, key=lambda x: x["kayip"])
+
+    return {
+        "uygun": True,
+        "planlanan_sure_dk": round(planlanan, 1),
+        "calisma_suresi_dk": round(calisma_suresi, 1),
+        "plansiz_durus_dk": round(durus, 1),
+        "ideal_cevrim_sn": round(ideal_sn, 2),
+        "toplam_uretim": int(toplam),
+        "saglam_uretim": int(saglam_uretim),
+        "hatali_uretim": int(hatali),
+        "kullanilabilirlik": round(kullanilabilirlik, 1),
+        "performans": round(perf_sinirli, 1),
+        "kalite": round(kalite, 1),
+        "oee": round(oee, 1),
+        "dunya_standardi": 85.0,
+        "en_buyuk_kayip": en_buyuk_kayip["ad"],
+        "en_buyuk_kayip_orani": en_buyuk_kayip["kayip"],
+    }
+
+
 @app.get("/")
 def ana_sayfa():
     return {
         "durum": "çalışıyor",
-        "versiyon": "tam-v6-opt-eoq-abc-hat-byok",
+        "versiyon": "tam-v7-opt-eoq-abc-hat-oee-byok",
         "mesaj": "AI Endüstri Mühendisi API aktif!",
     }
 
@@ -351,7 +411,19 @@ def analiz_et(istek: MesajIstegi):
         "gunluk_sure_sn": 28800
       }
     }
-    5) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
+    5) Eğer mesaj veya yüklenen Excel/CSV dosyası bir OEE (Genel Ekipman Etkinliği) problemi ise:
+    {
+      "tip": "oee",
+      "yanit": "OEE verilerini okudum ve sağdaki OEE panelinde hesapladım!",
+      "oee": {
+        "planlanan_sure_dk": 480,
+        "plansiz_durus_dk": 45,
+        "ideal_cevrim_sn": 30,
+        "toplam_uretim": 780,
+        "hatali_uretim": 22
+      }
+    }
+    6) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
     {
       "tip": "sohbet",
       "yanit": "Net, adım adım sayısal çözümlü ve profesyonel mühendislik cevabın buraya..."
@@ -468,6 +540,14 @@ def analiz_et(istek: MesajIstegi):
                 "tip": "hat",
                 "yanit": veri.get("yanit", "Hat dengeleme analizi tamamlandı."),
                 "hat": hat_sonuc,
+            }
+
+        if veri.get("tip") == "oee" and veri.get("oee"):
+            oee_sonuc = oee_hesapla(veri["oee"])
+            return {
+                "tip": "oee",
+                "yanit": veri.get("yanit", "OEE analizi tamamlandı."),
+                "oee": oee_sonuc,
             }
 
         return {
