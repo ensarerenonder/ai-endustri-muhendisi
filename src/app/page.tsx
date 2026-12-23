@@ -51,10 +51,16 @@ export default function Home() {
   function raporuKopyala() {
     if (!sonuc) return;
     const planSatirlari = Object.entries(sonuc.uretim_plani)
-      .map(([urun, info]) => `- ${urun}: ${info.adet} adet (Birim Kâr: ${info.birim_kar.toLocaleString("tr-TR")} TL)`)
+      .map(
+        ([urun, info]) =>
+          `- ${urun}: ${info.adet} adet (Birim Kâr: ${info.birim_kar.toLocaleString("tr-TR")} TL)`
+      )
       .join("\n");
     const makineSatirlari = sonuc.makine_raporu
-      .map((m) => `- ${m.makine}: ${m.kullanilan} / ${m.kapasite} saat (%${m.oran.toFixed(1)})`)
+      .map(
+        (m) =>
+          `- ${m.makine}: ${m.kullanilan} / ${m.kapasite} saat (%${m.oran.toFixed(1)})`
+      )
       .join("\n");
     const darbogazNotu = sonuc.darbogazlar?.[0]
       ? `En kritik darboğaz: ${sonuc.darbogazlar[0].makine} (+1 saat = +${sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL)`
@@ -72,12 +78,14 @@ export default function Home() {
     if (!sonuc) return;
     const wb = XLSX.utils.book_new();
 
-    const planVerisi = Object.entries(sonuc.uretim_plani).map(([urun, info]) => ({
-      Ürün: urun,
-      "Önerilen Adet": info.adet,
-      "Birim Kâr (TL)": info.birim_kar,
-      "Toplam Kâr (TL)": info.adet * info.birim_kar,
-    }));
+    const planVerisi = Object.entries(sonuc.uretim_plani).map(
+      ([urun, info]) => ({
+        Ürün: urun,
+        "Önerilen Adet": info.adet,
+        "Birim Kâr (TL)": info.birim_kar,
+        "Toplam Kâr (TL)": info.adet * info.birim_kar,
+      })
+    );
     const wsPlan = XLSX.utils.json_to_sheet(planVerisi);
     XLSX.utils.book_append_sheet(wb, wsPlan, "Üretim Planı");
 
@@ -152,7 +160,12 @@ export default function Home() {
       });
 
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        let hataDetay = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.detail) hataDetay = errJson.detail;
+        } catch {}
+        throw new Error(hataDetay);
       }
 
       const data = await res.json();
@@ -182,14 +195,13 @@ export default function Home() {
           { rol: "bot", icerik: data.yanit || "Yanıt üretilemedi." },
         ]);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
       setMesajlar((prev) => [
         ...prev,
         {
           rol: "bot",
-          icerik:
-            "⚠️ Backend sunucusuna bağlanılamadı. Diğer terminalde 'py -m uvicorn main:app --reload' komutunun çalıştığından emin ol.",
+          icerik: `⚠️ Sunucu hatası: ${err?.message || "Bağlantı kurulamadı. Render sunucusunu kontrol edin."}`,
         },
       ]);
     } finally {
@@ -222,7 +234,8 @@ export default function Home() {
             setMesajlar([
               {
                 rol: "bot",
-                icerik: "Yeni sohbet başlatıldı! Bana bir soru sor veya üretim problemi yaz.",
+                icerik:
+                  "Yeni sohbet başlatıldı! Bana bir soru sor veya üretim problemi yaz.",
               },
             ]);
             setSonuc(null);
@@ -293,7 +306,9 @@ export default function Home() {
                 </button>
                 <button
                   onClick={() =>
-                    gonder("SMED tekniği nedir ve bir fabrikada hazırlık süresini nasıl kısaltır?")
+                    gonder(
+                      "SMED tekniği nedir ve bir fabrikada hazırlık süresini nasıl kısaltır?"
+                    )
                   }
                   className="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
                 >
