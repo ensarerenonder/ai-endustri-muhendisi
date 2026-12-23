@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from fastapi import FastAPI, HTTPException
@@ -26,6 +27,9 @@ client = genai.Client(api_key=API_KEY) if API_KEY else None
 class MesajIstegi(BaseModel):
     mesaj: str
     gecmis: list[dict] = []
+    dosya_base64: str | None = None
+    dosya_tipi: str | None = None
+    dosya_adi: str | None = None
 
 
 def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep: dict) -> dict:
@@ -198,12 +202,21 @@ def analiz_et(istek: MesajIstegi):
                 satirlar.append(f"{rol}: {m.get('icerik', '')}")
             baglam_metni = "Önceki Sohbet:\n" + "\n".join(satirlar) + "\n\nYeni Mesaj:\n"
 
+        icerik_girdisi: str | list = baglam_metni + istek.mesaj
+        if istek.dosya_base64 and istek.dosya_tipi:
+            dosya_bytes = base64.b64decode(istek.dosya_base64)
+            ek_not = istek.mesaj or f"Bu '{istek.dosya_adi or 'dosya'}' içindeki tabloyu/problemi incele ve JSON modelini çıkar."
+            icerik_girdisi = [
+                types.Part.from_bytes(data=dosya_bytes, mime_type=istek.dosya_tipi),
+                baglam_metni + ek_not,
+            ]
+
         model_adaylari = [
-            os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
             "gemini-2.0-flash",
-            "gemini-2.5-flash-lite",
             "gemini-2.0-flash-lite",
-            "gemini-3.5-flash-lite",
+            os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            "gemini-2.5-flash-lite",
+            "gemini-1.5-flash",
         ]
         response = None
         son_hata = None
@@ -211,7 +224,7 @@ def analiz_et(istek: MesajIstegi):
             try:
                 response = client.models.generate_content(
                     model=model_adi,
-                    contents=baglam_metni + istek.mesaj,
+                    contents=icerik_girdisi,
                     config=types.GenerateContentConfig(
                         system_instruction=sistem_talimati,
                         response_mime_type="application/json",
