@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import time
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -21,7 +22,7 @@ app.add_middleware(
 
 # Gemini API Anahtarı (Güvenlik için ortam değişkeninden okunur)
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-client = genai.Client(api_key=API_KEY) if API_KEY else None
+default_client = genai.Client(api_key=API_KEY) if API_KEY else None
 
 
 class MesajIstegi(BaseModel):
@@ -30,6 +31,7 @@ class MesajIstegi(BaseModel):
     dosya_base64: str | None = None
     dosya_tipi: str | None = None
     dosya_adi: str | None = None
+    kullanici_api_key: str | None = None
 
 
 def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep: dict) -> dict:
@@ -158,7 +160,11 @@ def or_tools_coz(model_verisi: dict) -> dict:
 
 @app.get("/")
 def ana_sayfa():
-    return {"durum": "çalışıyor", "versiyon": "gorsel-v2", "mesaj": "AI Endüstri Mühendisi API aktif!"}
+    return {
+        "durum": "çalışıyor",
+        "versiyon": "gorsel-v3-byok-retry",
+        "mesaj": "AI Endüstri Mühendisi API aktif!",
+    }
 
 
 @app.post("/api/analiz")
@@ -188,10 +194,16 @@ def analiz_et(istek: MesajIstegi):
     }
     """
     try:
-        if not client or not API_KEY:
+        # Opsiyonel BYOK: Kullanıcı kendi API anahtarını gönderdiyse onu kullan, yoksa sunucunun anahtarını kullan
+        kullanici_key = (istek.kullanici_api_key or "").strip()
+        if kullanici_key:
+            aktif_client = genai.Client(api_key=kullanici_key)
+        elif default_client and API_KEY:
+            aktif_client = default_client
+        else:
             raise HTTPException(
                 status_code=500,
-                detail="GEMINI_API_KEY ortam değişkeni tanımlı değil. Render Environment ayarını kontrol edin.",
+                detail="GEMINI_API_KEY ortam değişkeni tanımlı değil ve kullanıcı anahtarı gönderilmedi.",
             )
 
         baglam_metni = ""
@@ -223,21 +235,30 @@ def analiz_et(istek: MesajIstegi):
         ]
         response = None
         son_hata = None
+
+        # Her modelde geçici 503/429 yoğunluğuna karşı kısa bekleme + tekrar deneme (retry)
         for model_adi in model_adaylari:
-            try:
-                response = client.models.generate_content(
-                    model=model_adi,
-                    contents=icerik_girdisi,
-                    config=types.GenerateContentConfig(
-                        system_instruction=sistem_talimati,
-                        response_mime_type="application/json",
-                        temperature=0.1,
-                    ),
-                )
+            for deneme in range(2):
+                try:
+                    response = aktif_client.models.generate_content(
+                        model=model_adi,
+                        contents=icerik_girdisi,
+                        config=types.GenerateContentConfig(
+                            system_instruction=sistem_talimati,
+                            response_mime_type="application/json",
+                            temperature=0.1,
+                        ),
+                    )
+                    break
+                except Exception as model_err:
+                    son_hata = model_err
+                    hata_str = str(model_err)
+                    if ("503" in hata_str or "429" in hata_str or "UNAVAILABLE" in hata_str) and deneme == 0:
+                        time.sleep(1.5)
+                        continue
+                    break
+            if response is not None:
                 break
-            except Exception as model_err:
-                son_hata = model_err
-                continue
 
         if response is None or not response.text:
             raise RuntimeError(f"Gemini yanıt üretemedi: {son_hata}")
