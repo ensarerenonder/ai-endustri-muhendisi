@@ -217,10 +217,9 @@ def analiz_et(istek: MesajIstegi):
             }
 
         model_adaylari = [
-            os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
+            os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             "gemini-2.5-flash",
-            "gemini-2.0-flash-lite",
-            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash",
         ]
         response = None
         son_hata = None
