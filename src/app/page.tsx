@@ -138,6 +138,7 @@ export default function Home() {
   const [abcSonuc, setAbcSonuc] = useState<AbcSonucu | null>(null);
   const [hatSonuc, setHatSonuc] = useState<HatSonucu | null>(null);
   const [oeeSonuc, setOeeSonuc] = useState<OeeSonucu | null>(null);
+  const [surukleniyor, setSurukleniyor] = useState(false);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
