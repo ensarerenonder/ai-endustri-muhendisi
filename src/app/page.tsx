@@ -893,6 +893,109 @@ export default function Home() {
               </div>
             )
           ) : sagSekme === "eoq" ? (
+            (() => {
+              const D = parseFloat(eoqTalep) || 0;
+              const S = parseFloat(eoqSiparisMaliyeti) || 0;
+              const H = parseFloat(eoqTutmaMaliyeti) || 0;
+              const L = parseFloat(eoqTedarikGun) || 0;
+              const gecerli = D > 0 && S > 0 && H > 0;
+              const qStar = gecerli ? Math.sqrt((2 * D * S) / H) : 0;
+              const siparisSayisi = gecerli && qStar > 0 ? D / qStar : 0;
+              const siparisAraligi = siparisSayisi > 0 ? 365 / siparisSayisi : 0;
+              const rop = gecerli && L >= 0 ? (D / 365) * L : 0;
+              const toplamSiparisMaliyeti = gecerli && qStar > 0 ? (D / qStar) * S : 0;
+              const toplamTutmaMaliyeti = gecerli ? (qStar / 2) * H : 0;
+              const toplamMaliyet = toplamSiparisMaliyeti + toplamTutmaMaliyeti;
+
+              return (
+                <div className="space-y-4">
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                      EOQ Girdi Parametreleri
+                    </h3>
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          Yıllık Talep (D) [Adet]
+                        </label>
+                        <input
+                          type="number"
+                          value={eoqTalep}
+                          onChange={(e) => setEoqTalep(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          Sipariş Maliyeti (S) [TL / Sipariş]
+                        </label>
+                        <input
+                          type="number"
+                          value={eoqSiparisMaliyeti}
+                          onChange={(e) => setEoqSiparisMaliyeti(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          Yıllık Elde Tutma Maliyeti (H) [TL / Birim]
+                        </label>
+                        <input
+                          type="number"
+                          value={eoqTutmaMaliyeti}
+                          onChange={(e) => setEoqTutmaMaliyeti(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          Tedarik Süresi (L) [Gün]
+                        </label>
+                        <input
+                          type="number"
+                          value={eoqTedarikGun}
+                          onChange={(e) => setEoqTedarikGun(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {gecerli ? (
+                    <>
+                      <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                          Optimal Sipariş Miktarı (Q*)
+                        </div>
+                        <div className="text-2xl font-extrabold text-white mt-1">
+                          {Math.round(qStar).toLocaleString("tr-TR")} adet
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          Tam değer: {qStar.toFixed(2)} adet
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                          <div className="text-[10px] text-slate-400">
+                            Yıllık Sipariş Sayısı
+                          </div>
+                          <div className="text-sm font-bold text-white mt-0.5">
+                            {siparisSayisi.toFixed(1)} kez
+                          </div>
+                        </div>
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                          <div className="text-[10px] text-slate-400">
+                            Sipariş Aralığı
+                          </div>
+                          <div className="text-sm font-bold text-white mt-0.5">
+                            {siparisAraligi.toFixed(1)} gün
+                          </div>
+                        </div>
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                          <div className="text-[10px] text-slate-400">
+                            Yeniden Sipariş (ROP)
+                          </div>
                           <div className="text-sm font-bold text-emerald-300 mt-0.5">
                             {Math.ceil(rop).toLocaleString("tr-TR")} adet
                           </div>
