@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   title: "AI Endüstri Mühendisi — Üretim Optimizasyonu & Darboğaz Analizi",
   description:
     "Doğal dil sohbeti, tam sayı optimizasyon modeli, makine doluluk grafiği ve darboğaz analizi sunan yapay zeka endüstri mühendisliği asistanı.",
+  verification: {
+    google: "xH2b_dv2wTQEx7refD_bBmnlLBraXTyLUEDseKNsDtA",
+  },
   openGraph: {
     title: "AI Endüstri Mühendisi",
     description:
