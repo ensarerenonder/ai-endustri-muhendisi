@@ -678,6 +678,17 @@ export default function Home() {
         <table><thead><tr><th>Ürün</th><th>Adet</th><th>Birim Kâr</th><th>Toplam Kâr</th></tr></thead><tbody>${planSatirlari}</tbody></table>
         <h3>Makine Kullanım & Darboğaz Analizi</h3>
         <table><thead><tr><th>Makine</th><th>Kullanım / Kapasite</th><th>Doluluk</th><th>Durum</th></tr></thead><tbody>${makineSatirlari}</tbody></table>
+        <div class="chart-box">
+          ${sonuc.makine_raporu
+            .map(
+              (m) => `
+            <div class="bar-row">
+              <div class="bar-label"><span>${m.makine}</span><span>%${m.oran.toFixed(1)}</span></div>
+              <div class="bar-track"><div class="bar-fill ${m.darbogaz ? "fill-red" : "fill-green"}" style="width:${Math.min(100, m.oran)}%"></div></div>
+            </div>`
+            )
+            .join("")}
+        </div>
       `;
     } else if (sagSekme === "abc" && abcSonuc) {
       const satirlar = abcSonuc.kalemler
@@ -711,6 +722,11 @@ export default function Home() {
           <tr><td>Performans (Performance)</td><td>%${oeeSonuc.performans}</td></tr>
           <tr><td>Kalite (Quality)</td><td>%${oeeSonuc.kalite}</td></tr>
         </tbody></table>
+        <div class="chart-box">
+          <div class="bar-row"><div class="bar-label"><span>Kullanılabilirlik</span><span>%${oeeSonuc.kullanilabilirlik}</span></div><div class="bar-track"><div class="bar-fill fill-blue" style="width:${Math.min(100, oeeSonuc.kullanilabilirlik)}%"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Performans</span><span>%${oeeSonuc.performans}</span></div><div class="bar-track"><div class="bar-fill fill-amber" style="width:${Math.min(100, oeeSonuc.performans)}%"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Kalite</span><span>%${oeeSonuc.kalite}</span></div><div class="bar-track"><div class="bar-fill fill-green" style="width:${Math.min(100, oeeSonuc.kalite)}%"></div></div></div>
+        </div>
         <p><strong>En Büyük Kayıp Alanı:</strong> ${oeeSonuc.en_buyuk_kayip} (%${oeeSonuc.en_buyuk_kayip_orani})</p>
       `;
     } else if (sagSekme === "cpm" && cpmSonuc) {
@@ -720,9 +736,24 @@ export default function Home() {
             `<tr><td>${g.ad}</td><td>${g.sure}</td><td>${g.es}</td><td>${g.ef}</td><td>${g.ls}</td><td>${g.lf}</td><td>${g.bolluk}</td><td>${g.kritik ? "KRİTİK" : "-"}</td></tr>`
         )
         .join("");
+      const ganttHtml = cpmSonuc.gorevler
+        .map((g) => {
+          const solYuzde = (g.es / cpmSonuc.proje_suresi) * 100;
+          const genislikYuzde = Math.max(3, (g.sure / cpmSonuc.proje_suresi) * 100);
+          return `
+            <div class="bar-row">
+              <div class="bar-label"><span><strong>${g.ad}</strong> ${g.kritik ? "(Kritik)" : ""}</span><span>${g.es} → ${g.ef}</span></div>
+              <div class="bar-track" style="position:relative">
+                <div class="bar-fill ${g.kritik ? "fill-red" : "fill-blue"}" style="position:absolute;left:${solYuzde}%;width:${genislikYuzde}%"></div>
+              </div>
+            </div>`;
+        })
+        .join("");
       icerikHtml = `
         <div class="kpi">Toplam Proje Süresi: <strong>${cpmSonuc.proje_suresi}</strong> | Kritik Yol: <strong>${cpmSonuc.kritik_yol.join(" → ")}</strong></div>
         <table><thead><tr><th>Görev</th><th>Süre</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Bolluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
+        <h3>Gantt Zaman Çizelgesi</h3>
+        <div class="chart-box">${ganttHtml}</div>
       `;
     } else {
       icerikHtml = `<p class="note">Bu rapor aktif modül (<strong>${sagSekme.toUpperCase()}</strong>) ve son mühendislik değerlendirmesini içerir.</p>`;
@@ -735,6 +766,7 @@ export default function Home() {
         <meta charset="utf-8" />
         <title>AI Endüstri Mühendisi — Yönetici Raporu</title>
         <style>
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           body { font-family: Arial, sans-serif; color: #0f172a; padding: 32px; line-height: 1.5; }
           header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 20px; }
           h1 { margin: 0; font-size: 20px; color: #0369a1; }
@@ -744,6 +776,16 @@ export default function Home() {
           table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }
           th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
           th { background: #f1f5f9; font-weight: bold; }
+          .chart-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+          .bar-row { margin-bottom: 8px; }
+          .bar-row:last-child { margin-bottom: 0; }
+          .bar-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; color: #334155; }
+          .bar-track { width: 100%; height: 12px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
+          .bar-fill { height: 100%; border-radius: 6px; }
+          .fill-red { background: #e11d48; }
+          .fill-blue { background: #0284c7; }
+          .fill-green { background: #059669; }
+          .fill-amber { background: #d97706; }
           .ai-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; font-size: 12px; white-space: pre-wrap; margin-top: 16px; }
         </style>
       </head>
