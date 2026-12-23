@@ -23,12 +23,21 @@ type Darbogaz = {
   artis: number;
 };
 
+type OkunanVeriler = {
+  urunler?: Record<string, number>;
+  makineler?: Record<string, number>;
+  talep_sinirlari?: Record<string, number>;
+  sure_matrisi?: Record<string, Record<string, number>>;
+};
+
 type OptimizasyonSonucu = {
   uygun: boolean;
   max_kar: number;
   uretim_plani: Record<string, { adet: number; birim_kar: number }>;
   makine_raporu: MakineRaporu[];
   darbogazlar: Darbogaz[];
+  okunan_veriler?: OkunanVeriler;
+  hata?: string;
 };
 
 type AbcKalem = {
@@ -46,6 +55,7 @@ type AbcSonucu = {
   toplam_deger: number;
   kalemler: AbcKalem[];
   ozet: Record<"A" | "B" | "C", { adet: number; deger: number; deger_orani: number }>;
+  hata?: string;
 };
 
 type HatIstasyon = {
@@ -70,6 +80,7 @@ type HatSonucu = {
   hat_verimliligi: number;
   denge_kaybi: number;
   istasyonlar: HatIstasyon[];
+  hata?: string;
 };
 
 type OeeSonucu = {
@@ -89,6 +100,7 @@ type OeeSonucu = {
   en_buyuk_kayip: string;
   en_buyuk_kayip_orani: number;
   uyarilar?: string[];
+  hata?: string;
 };
 
 type CpmGorev = {
@@ -108,6 +120,7 @@ type CpmSonucu = {
   kritik_yol: string[];
   gorevler: CpmGorev[];
   uyarilar?: string[];
+  hata?: string;
 };
 
 type SohbetKaydi = {
@@ -159,7 +172,6 @@ function MarkdownMetin({ icerik }: { icerik: string }) {
   while (i < satirlar.length) {
     const satir = satirlar[i].trim();
 
-    // Markdown Tablosu Algılama
     if (
       satir.startsWith("|") &&
       i + 1 < satirlar.length &&
@@ -218,7 +230,6 @@ function MarkdownMetin({ icerik }: { icerik: string }) {
       continue;
     }
 
-    // Başlıklar (###, ##, #)
     if (/^#{1,3}\s+/.test(satir)) {
       const temiz = satir.replace(/^#{1,3}\s+/, "");
       bloklar.push(
@@ -233,7 +244,6 @@ function MarkdownMetin({ icerik }: { icerik: string }) {
       continue;
     }
 
-    // Madde İşareti (- veya *)
     if (/^[-*]\s+/.test(satir)) {
       const temiz = satir.replace(/^[-*]\s+/, "");
       bloklar.push(
@@ -262,10 +272,6 @@ export default function Home() {
   const [girdi, setGirdi] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sonuc, setSonuc] = useState<OptimizasyonSonucu | null>(null);
-  const [bazSenaryo, setBazSenaryo] = useState<{
-    etiket: string;
-    sonuc: OptimizasyonSonucu;
-  } | null>(null);
   const [kopyalandi, setKopyalandi] = useState(false);
   const [apiModalAcik, setApiModalAcik] = useState(false);
   const [kullaniciApiKey, setKullaniciApiKey] = useState("");
@@ -313,7 +319,7 @@ export default function Home() {
           setSohbetler(parsed);
           setAktifSohbetId(parsed[0].id);
           setMesajlar(parsed[0].mesajlar);
-          setSonuc(parsed[0].sonuc);
+          setSonuc(parsed[0].sonuc?.uygun ? parsed[0].sonuc : null);
           return;
         }
       }
@@ -369,7 +375,6 @@ export default function Home() {
       },
     ]);
     setSonuc(null);
-    setBazSenaryo(null);
     setSonGorsel(null);
     setBekleyenDosya(null);
     setGecmisPanelAcik(false);
@@ -378,7 +383,7 @@ export default function Home() {
   function sohbetAc(kayit: SohbetKaydi) {
     setAktifSohbetId(kayit.id);
     setMesajlar(kayit.mesajlar);
-    setSonuc(kayit.sonuc);
+    setSonuc(kayit.sonuc?.uygun ? kayit.sonuc : null);
     setSonGorsel(null);
     setBekleyenDosya(null);
     setGecmisPanelAcik(false);
@@ -463,7 +468,11 @@ export default function Home() {
         throw new Error(veri?.detail || `HTTP ${yanit.status}`);
       }
 
-      if (veri.tip === "optimizasyon" && veri.sonuc) {
+      const hata = [veri.sonuc, veri.abc, veri.hat, veri.oee, veri.cpm]
+        .find((x) => x && x.uygun === false)?.hata;
+      if (hata) throw new Error(hata);
+
+      if (veri.tip === "optimizasyon" && veri.sonuc?.uygun) {
         setSonuc(veri.sonuc);
         setSagSekme("opt");
       } else if (veri.tip === "eoq" && veri.eoq) {
@@ -519,7 +528,7 @@ export default function Home() {
           rol: "bot",
           icerik: apiKeyHatasi
             ? "⚠️ Girdiğiniz Gemini API anahtarı geçersiz veya yetkisiz görünüyor. Lütfen açılan pencereden anahtarınızı kontrol edin."
-            : `⚠️ Sunucu hatası: ${hataMesaji}`,
+            : `⚠️ ${hataMesaji}`,
         },
       ]);
     } finally {
@@ -607,13 +616,13 @@ export default function Home() {
       "Makine Kullanım & Darboğaz:",
       ...sonuc.makine_raporu.map(
         (m) =>
-          `- ${m.makine}: ${m.kullanilan} / ${m.kapasite} saat (%${m.oran.toFixed(1)})${m.darbogaz ? " [DARBOĞAZ]" : ""}`
+          `- ${m.makine}: ${m.kullanilan} / ${m.kapasite} birim (%${m.oran.toFixed(1)})${m.darbogaz ? " [DARBOĞAZ]" : ""}`
       ),
     ];
     if (sonuc.darbogazlar?.length > 0) {
       satirlar.push(
         "",
-        `En Kritik Darboğaz: ${sonuc.darbogazlar[0].makine} (+1 saat = +${sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL)`
+        `En Kritik Darboğaz: ${sonuc.darbogazlar[0].makine} (+1 kapasite birimi = +${sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL)`
       );
     }
     navigator.clipboard.writeText(satirlar.join("\n"));
@@ -632,8 +641,8 @@ export default function Home() {
     }));
     const makineVerisi = sonuc.makine_raporu.map((m) => ({
       Makine: m.makine,
-      "Kullanılan (Saat)": m.kullanilan,
-      "Kapasite (Saat)": m.kapasite,
+      "Kullanılan": m.kullanilan,
+      "Kapasite": m.kapasite,
       "Doluluk (%)": m.oran,
       Darboğaz: m.darbogaz ? "EVET" : "HAYIR",
     }));
@@ -682,7 +691,7 @@ export default function Home() {
       const makineSatirlari = sonuc.makine_raporu
         .map(
           (m) =>
-            `<tr><td>${m.makine}</td><td>${m.kullanilan} / ${m.kapasite} sa</td><td>%${m.oran.toFixed(1)}</td><td>${m.darbogaz ? "DARBOĞAZ" : "Normal"}</td></tr>`
+            `<tr><td>${m.makine}</td><td>${m.kullanilan} / ${m.kapasite}</td><td>%${m.oran.toFixed(1)}</td><td>${m.darbogaz ? "DARBOĞAZ" : "Normal"}</td></tr>`
         )
         .join("");
       icerikHtml = `
@@ -916,9 +925,6 @@ export default function Home() {
           <div>
             <h1 className="text-base font-bold text-white flex items-center gap-2">
               AI Endüstri Mühendisi
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                Full-Stack
-              </span>
             </h1>
             <p className="text-xs text-slate-400">
               Üretim problemini yaz, hesaplayıp grafikle göstereyim.
@@ -1459,7 +1465,15 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* İnteraktif Gantt Şeması */}
+                {cpmSonuc.uyarilar?.map((u, i) => (
+                  <div
+                    key={i}
+                    className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200"
+                  >
+                    ⚠️ {u}
+                  </div>
+                ))}
+
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">
                   <div className="flex items-center justify-between text-[10px] font-bold text-slate-300">
                     <span>📊 Gantt Zaman Çizelgesi</span>
@@ -1530,7 +1544,7 @@ export default function Home() {
               <div className="space-y-4 text-center py-12 px-2">
                 <div className="text-3xl">⚡</div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Sohbete <em>&quot;Hat dengeleme analizi yap&quot;</em> yaz veya
+                  Sohbete <em>&quot;Hat analizi yap&quot;</em> yaz veya
                   Excel/CSV yükle; <strong>Takt Time</strong> grafiği ve darboğaz
                   istasyon burada otomatik oluşsun.
                 </p>
@@ -1549,7 +1563,6 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* İnteraktif Takt Time Sütun Grafiği */}
                 {(() => {
                   const maxSure = Math.max(
                     hatSonuc.takt_time * 1.15,
@@ -1673,6 +1686,15 @@ export default function Home() {
                   </div>
                 </div>
 
+                {oeeSonuc.uyarilar?.map((u, i) => (
+                  <div
+                    key={i}
+                    className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200"
+                  >
+                    ⚠️ {u}
+                  </div>
+                ))}
+
                 <div className="space-y-2">
                   {[
                     { ad: "Kullanılabilirlik (Availability)", oran: oeeSonuc.kullanilabilirlik, renk: "bg-cyan-500" },
@@ -1706,14 +1728,6 @@ export default function Home() {
                     Sağlam üretim: <strong>{oeeSonuc.saglam_uretim}</strong> / {oeeSonuc.toplam_uretim} adet.
                   </p>
                 </div>
-
-                {oeeSonuc.uyarilar && oeeSonuc.uyarilar.length > 0 && (
-                  <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200 space-y-1">
-                    {oeeSonuc.uyarilar.map((u, i) => (
-                      <div key={i}>⚠️ {u}</div>
-                    ))}
-                  </div>
-                )}
               </div>
             )
           ) : sagSekme === "abc" ? (
@@ -1740,7 +1754,6 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* İnteraktif Pareto Grafiği */}
                 {(() => {
                   const ilk = abcSonuc.kalemler.slice(0, 10);
                   const maxDeger = Math.max(...ilk.map((k) => k.yillik_deger), 1);
@@ -1844,7 +1857,7 @@ export default function Home() {
                 </div>
 
                 <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {cpmSonuc.gorevler.map((g) => (
+                  {abcSonuc.kalemler.map((k) => (
                     <div
                       key={k.ad}
                       className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs"
@@ -1873,13 +1886,12 @@ export default function Home() {
                   ))}
                 </div>
 
-                {cpmSonuc.uyarilar && cpmSonuc.uyarilar.length > 0 && (
-                  <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200 space-y-1">
-                    {cpmSonuc.uyarilar.map((u, i) => (
-                      <div key={i}>⚠️ {u}</div>
-                    ))}
-                  </div>
-                )}
+                <button
+                  onClick={abcExcelIndir}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
+                >
+                  📥 ABC Raporunu Excel İndir (.xlsx)
+                </button>
               </div>
             )
           ) : sagSekme === "eoq" ? (
@@ -1965,7 +1977,6 @@ export default function Home() {
                         </div>
                       </div>
 
-                      {/* İnteraktif EOQ Maliyet Eğrisi Grafiği */}
                       {(() => {
                         const w = 340;
                         const h = 135;
@@ -1984,7 +1995,7 @@ export default function Home() {
                         const toY = (val: number) =>
                           10 + chartH - (val / maxTC) * chartH;
 
-                        const siparişPath = qList
+                        const siparisPath = qList
                           .map((q) => `${toX(q)},${toY((D / q) * S)}`)
                           .join(" ");
                         const tutmaPath = qList
@@ -2007,7 +2018,7 @@ export default function Home() {
                                 fill="none"
                                 stroke="#fbbf24"
                                 strokeWidth="1.5"
-                                points={siparişPath}
+                                points={siparisPath}
                               />
                               <polyline
                                 fill="none"
@@ -2102,117 +2113,87 @@ export default function Home() {
             </div>
           ) : (
             <>
-              <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                      Maksimum Toplam Kâr
-                    </div>
-                    <div className="text-2xl font-extrabold text-white mt-1">
-                      {sonuc.max_kar.toLocaleString("tr-TR", {
-                        minimumFractionDigits: 2,
-                      })}{" "}
-                      TL
-                    </div>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setBazSenaryo({ etiket: "Senaryo A (Baz)", sonuc })
-                    }
-                    title="Mevcut sonucu baz senaryo olarak sabitle ve yeni değişikliklerle karşılaştır"
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-cyan-500/40 text-[10px] font-semibold text-cyan-200 transition shrink-0"
-                  >
-                    {bazSenaryo ? "🔄 Bazı Güncelle" : "📌 Senaryo A Kaydet"}
-                  </button>
-                </div>
-              </div>
-
-              {bazSenaryo && (
-                <div className="bg-slate-900/90 border border-cyan-500/35 rounded-2xl p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-cyan-300">
-                      🧪 Senaryo Karşılaştırma (A vs B)
-                    </span>
-                    <button
-                      onClick={() => setBazSenaryo(null)}
-                      className="text-[10px] text-slate-400 hover:text-rose-400 transition"
-                    >
-                      Kapat ✕
-                    </button>
-                  </div>
-                  {(() => {
-                    const bazKar = bazSenaryo.sonuc.max_kar;
-                    const yeniKar = sonuc.max_kar;
-                    const fark = yeniKar - bazKar;
-                    const yuzdeFark = bazKar > 0 ? (fark / bazKar) * 100 : 0;
-                    const ayni = Math.abs(fark) < 0.01;
-                    const bazDarbogaz =
-                      bazSenaryo.sonuc.darbogazlar?.[0]?.makine || "Yok";
-                    const yeniDarbogaz = sonuc.darbogazlar?.[0]?.makine || "Yok";
-                    return (
-                      <>
-                        <div className="grid grid-cols-2 gap-2 text-xs">
-                          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-                            <div className="text-[10px] text-slate-400">
-                              Senaryo A (Baz)
-                            </div>
-                            <div className="font-bold text-slate-200 mt-0.5">
-                              {bazKar.toLocaleString("tr-TR", {
-                                maximumFractionDigits: 0,
-                              })}{" "}
-                              TL
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                              Darboğaz: {bazDarbogaz}
-                            </div>
-                          </div>
-                          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-                            <div className="text-[10px] text-slate-400">
-                              Senaryo B (Yeni)
-                            </div>
-                            <div className="font-bold text-white mt-0.5">
-                              {yeniKar.toLocaleString("tr-TR", {
-                                maximumFractionDigits: 0,
-                              })}{" "}
-                              TL
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                              Darboğaz: {yeniDarbogaz}
-                            </div>
-                          </div>
+              {sonuc.okunan_veriler && (
+                <details className="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 text-xs">
+                  <summary className="cursor-pointer font-semibold text-cyan-300 select-none">
+                    📋 Okuduğum Veriler (Doğrulama)
+                  </summary>
+                  <div className="mt-2.5 space-y-2 text-[11px] text-slate-300">
+                    {sonuc.okunan_veriler.urunler && (
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">
+                          Ürün Birim Kârları
                         </div>
-                        <div
-                          className={`rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between border ${
-                            ayni
-                              ? "bg-slate-800/60 border-slate-700 text-slate-300"
-                              : fark > 0
-                              ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-300"
-                              : "bg-rose-950/50 border-rose-500/40 text-rose-300"
-                          }`}
-                        >
-                          <span>
-                            {ayni
-                              ? "ℹ️ Sonuçlar aynı — sohbette bir What-If sorusu sor!"
-                              : fark > 0
-                              ? "📈 Kâr Artışı"
-                              : "📉 Kâr Azalışı"}
-                          </span>
-                          {!ayni && (
-                            <span>
-                              {fark > 0 ? "+" : ""}
-                              {fark.toLocaleString("tr-TR", {
-                                maximumFractionDigits: 0,
-                              })}{" "}
-                              TL ({fark > 0 ? "+" : ""}
-                              {yuzdeFark.toFixed(1)}%)
-                            </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {Object.entries(sonuc.okunan_veriler.urunler).map(
+                            ([u, kar]) => (
+                              <span
+                                key={u}
+                                className="px-2 py-0.5 rounded bg-slate-950 border border-slate-700"
+                              >
+                                {u}: <strong className="text-white">{kar} TL</strong>
+                              </span>
+                            )
                           )}
                         </div>
-                      </>
-                    );
-                  })()}
-                </div>
+                      </div>
+                    )}
+                    {sonuc.okunan_veriler.makineler && (
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">
+                          Makine Kapasiteleri
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {Object.entries(sonuc.okunan_veriler.makineler).map(
+                            ([m, kap]) => (
+                              <span
+                                key={m}
+                                className="px-2 py-0.5 rounded bg-slate-950 border border-slate-700"
+                              >
+                                {m}: <strong className="text-white">{kap}</strong>
+                              </span>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {sonuc.okunan_veriler.sure_matrisi && (
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">
+                          Birim Süreler (Makine × Ürün)
+                        </div>
+                        <div className="space-y-1">
+                          {Object.entries(sonuc.okunan_veriler.sure_matrisi).map(
+                            ([mak, urunSureleri]) => (
+                              <div
+                                key={mak}
+                                className="px-2 py-1 rounded bg-slate-950 border border-slate-700"
+                              >
+                                <span className="font-semibold text-white">{mak}:</span>{" "}
+                                {Object.entries(urunSureleri)
+                                  .map(([u, s]) => `${u}=${s}`)
+                                  .join(", ")}
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </details>
               )}
+
+              <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                  Maksimum Toplam Kâr
+                </div>
+                <div className="text-2xl font-extrabold text-white mt-1">
+                  {sonuc.max_kar.toLocaleString("tr-TR", {
+                    minimumFractionDigits: 2,
+                  })}{" "}
+                  TL
+                </div>
+              </div>
 
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
@@ -2273,7 +2254,7 @@ export default function Home() {
                         />
                       </div>
                       <div className="text-[11px] text-slate-400 mt-1">
-                        {m.kullanilan} / {m.kapasite} saat
+                        {m.kullanilan} / {m.kapasite} birim
                       </div>
                     </div>
                   ))}
@@ -2288,7 +2269,7 @@ export default function Home() {
                   <p className="text-slate-200">
                     En kritik darboğaz:{" "}
                     <strong>{sonuc.darbogazlar[0].makine}</strong>. Bu makineye{" "}
-                    <strong>+1 saat</strong> ek kapasite eklerseniz kârınız{" "}
+                    <strong>+1 kapasite birimi</strong> ek kapasite eklerseniz kârınız{" "}
                     <strong className="text-emerald-300">
                       +{sonuc.darbogazlar[0].artis.toLocaleString("tr-TR")} TL
                     </strong>{" "}
