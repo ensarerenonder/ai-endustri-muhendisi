@@ -1,12 +1,63 @@
-⚙️ AI Endüstri MühendisiDoğal dil sohbeti, dosya/görsel analizi (Excel, CSV, PDF, PNG/JPG) ve canlı matematiksel optimizasyon panellerini tek çatı altında birleştiren full-stack yapay zeka asistanı.🌐 Canlı Demo: ai-endustri-muhendisi.vercel.app🔌 Backend API: ai-endustri-muhendisi.onrender.com✨ Özellikler ve 7 Analiz ModülüYapay zeka, yüklenen dosyanın ismine değil doğrudan içeriğine bakarak hangi modülü çalıştıracağına otomatik karar verir ve sonuçları sağ panelde canlı görselleştirir.ModülAçıklamaÇıktılar & Özellikler📊 Üretim OptimizasyonuSaf Python (Branch & Bound / DFS) ile Tam Sayı Programlama (MIP)Maksimum kâr, önerilen üretim adetleri, makine doluluk grafiği, +1 saat darboğaz simülasyonu, Excel (.xlsx) export📦 EOQ (Ekonomik Sipariş Miktarı)Canlı simülasyonlu stok optimizasyonuOptimal sipariş miktarı ($Q^*$), yıllık sipariş sayısı, sipariş aralığı, Yeniden Sipariş Noktası (ROP), toplam maliyet dengesi📈 ABC Envanter AnaliziPareto (80/15/5) kuralına göre stok sınıflandırmasıA/B/C sınıf özetleri, kümülatif değer yüzdeleri, Excel (.xlsx) export⚡ Hat DengelemeMontaj hattı Takt Time ve istasyon analiziTakt Time, teorik minimum istasyon sayısı, darboğaz istasyon, hat verimliliği (%) ve denge kaybı (%)🏭 OEE (Genel Ekipman Etkinliği)Vardiya ve makine performans ölçümüKullanılabilirlik (%), Performans (%), Kalite (%), Toplam OEE skoru, dünya standardı (%85) karşılaştırması ve en büyük kayıp alanı⏱️ CPM (Kritik Yol Yöntemi)Proje yönetimi ve görev çizelgelemeToplam proje süresi, Kritik Yol (Critical Path), görev bazlı ES/EF/LS/LF ve bolluk (slack) süreleri🚶 M/M/1 Kuyruk TeorisiHizmet sistemleri bekleme ve yoğunluk analiziSistem yoğunluğu ($\rho$), boş kalma olasılığı ($P_0$), kuyruktaki/sistemdeki ortalama birim ($L_q$, $L$) ve bekleme süreleri ($W_q$, $W$)🛠️ Ek Yetenekler📎 Çoklu Dosya Desteği: Sürükle-bırak (Drag & Drop) ile Excel (.xlsx, .xls), CSV, TXT, PDF ve görsel (.png, .jpg, .webp) yükleme.🧠 What-If (Duyarlılık) Sohbeti: Önceki sohbet bağlamını hatırlayarak "Peki tişört kârı 150 TL olursa?" gibi takip sorularıyla modeli anında günceller.🔑 BYOK (Kendi API Anahtarını Kullan): Kullanıcılar arayüzden kendi Gemini API anahtarını tarayıcı sessionStorage'ında güvenle saklayabilir.🕘 Sohbet Geçmişi: Konuşmalar ve optimizasyon sonuçları localStorage üzerinde saklanır, istendiğinde geri açılabilir veya silinebilir.📊 Vercel Analytics & SEO: Hazır sitemap.xml, robots.txt ve Google Search Console doğrulaması.🧱 Teknoloji YığınıFrontend: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, SheetJS (xlsx), Vercel AnalyticsBackend: Python, FastAPI, Pydantic, google-genai SDKYapay Zeka Modelleri: gemini-3.8-flash (birincil) ve gemini-3.5-flash-lite (yedek / fallback)Dağıtım (Deploy): Vercel (Frontend) + Render (Backend)🚀 Kurulum ve Yerelde Çalıştırma1. Backend (FastAPI)cd backend
-python -m venv venv
-# Windows: venv\Scripts\activate  |  macOS/Linux: source venv/bin/activate
-pip install fastapi uvicorn pydantic google-genai
-export GEMINI_API_KEY="SENIN_GEMINI_API_ANAHTARIN"
-uvicorn main:app --reload --port 8000
-2. Frontend (Next.js)cd frontend
+# ⚙️ AI Endüstri Mühendisi
+
+Üretim problemini kendi cümlelerinle yaz; hesaplayıp grafikle göstersin.
+
+**Canlı site:** https://ai-endustri-muhendisi.vercel.app
+
+## Nasıl çalışır?
+
+**Gemini okur, Python hesaplar.** Gemini yazdığın metni ya da yüklediğin dosyayı sayısal bir modele çevirir. Üretim optimizasyonu, ABC, hat, OEE ve CPM hesapları Python’da, EOQ ve M/M/1 hesapları tarayıcıda yapılır. Üretim planında okunan veriler ekranda gösterilir, böylece doğrulayabilirsin.
+
+Teorik sorulara verilen sohbet cevapları doğrudan Gemini’den gelir.
+
+## Modüller
+
+| Modül | Ne yapar? |
+|---|---|
+| Üretim | Tam sayılı programlama ile en kârlı üretim planı ve darboğaz analizi |
+| EOQ | Ekonomik sipariş miktarı, yeniden sipariş noktası, maliyet eğrisi |
+| ABC | Envanteri yıllık değere göre sınıflandırma, Pareto grafiği |
+| Hat Analizi | Takt süresi, darboğaz istasyon, hat verimliliği |
+| OEE | Kullanılabilirlik, performans ve kalite |
+| CPM | Kritik yol, bolluklar, Gantt şeması |
+| M/M/1 | Kuyruk uzunluğu ve bekleme süreleri |
+
+Ayrıca:
+
+- **“Ya şöyle olsaydı?” paneli:** kapasite ve birim kârı kaydırıcıyla değiştirip yeni planı gör. Gemini kotası harcamaz.
+- Her modül için örnek soru ve Excel şablonu
+- Görsel, PDF, Excel, CSV ve TXT yükleme
+- PDF raporu; üretim ve ABC sonuçları için Excel çıktısı
+
+## Örnek
+
+> Bir tişörtten 120 TL, bir pantolondan 300 TL kâr ediyorum. Dikiş 100 saat, ütü 60 saat çalışabiliyor. Tişört: dikiş 1, ütü 0.5 saat. Pantolon: dikiş 2, ütü 1.5 saat. En fazla 50 tişört satabiliyorum.
+
+Sonuç: **48 tişört, 24 pantolon, 12.960 TL kâr.** Darboğaz ütü: 1 saat ek kapasite +240 TL getirir.
+
+## Teknolojiler
+
+Next.js, TypeScript, Tailwind CSS, FastAPI, PuLP, Google Gemini. Arayüz Vercel’de, sunucu Render’da çalışır.
+
+## Kendi bilgisayarında çalıştırma
+
+Sunucu:
+
+```bash
+pip install -r requirements.txt
+export GEMINI_API_KEY="anahtarin"   # PowerShell: $env:GEMINI_API_KEY="anahtarin"
+uvicorn main:app --reload
+```
+
+Arayüz (ayrı bir terminalde, proje klasöründe `.env.local` dosyasına `NEXT_PUBLIC_API_URL=http://localhost:8000` yazdıktan sonra):
+
+```bash
 npm install
-# .env.local dosyasına ekle:
-# NEXT_PUBLIC_API_URL=http://localhost:8000
 npm run dev
-Tarayıcıda http://localhost:3000 adresini açarak kullanmaya başlayabilirsin.⚙️ Ortam Değişkenleri (Environment Variables)ServisDeğişkenAçıklamaBackend (Render)GEMINI_API_KEYGoogle AI Studio üzerinden alınan API anahtarıBackend (Render)GEMINI_MODEL (opsiyonel)Varsayılan: gemini-3.8-flash, yedek: gemini-3.5-flash-liteFrontend (Vercel)NEXT_PUBLIC_API_URLBackend API adresi (örn. https://ai-endustri-muhendisi.onrender.com)📄 LisansBu proje eğitim, portföy ve açık kaynak geliştirme amaçlı oluşturulmuştur.
+```
+
+## Sınırlar
+
+- Hat modülü mevcut hattı analiz eder; görevleri istasyonlara yeniden atamaz.
+- Yapay zeka sayıları yanlış okuyabilir. Sonuçları kullanmadan önce kontrol et.
+- Ücretsiz sunucu uykudaysa ilk istek yaklaşık bir dakika sürebilir.
