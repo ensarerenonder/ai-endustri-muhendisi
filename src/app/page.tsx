@@ -971,6 +971,122 @@ export default function Home() {
               </div>
             )
           ) : sagSekme === "abc" ? (
+            !abcSonuc ? (
+              <div className="space-y-4 text-center py-12 px-2">
+                <div className="text-3xl">📈</div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Sol taraftan bir <strong>Excel/CSV</strong> ürün listesi yükle veya
+                  sohbete <em>&quot;ABC envanter analizi yap&quot;</em> yaz; A/B/C
+                  sınıflandırması ve Pareto dağılımı burada otomatik oluşsun.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                    Toplam Yıllık Stok Değeri
+                  </div>
+                  <div className="text-2xl font-extrabold text-white mt-1">
+                    {abcSonuc.toplam_deger.toLocaleString("tr-TR", {
+                      maximumFractionDigits: 0,
+                    })}{" "}
+                    TL
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {(["A", "B", "C"] as const).map((s) => (
+                    <div
+                      key={s}
+                      className={`rounded-xl p-2.5 border text-center ${
+                        s === "A"
+                          ? "bg-rose-950/30 border-rose-500/30"
+                          : s === "B"
+                          ? "bg-amber-950/30 border-amber-500/30"
+                          : "bg-emerald-950/30 border-emerald-500/30"
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold text-white">{s} Sınıfı</div>
+                      <div className="text-[11px] text-slate-300 mt-0.5">
+                        {abcSonuc.ozet[s].adet} ürün
+                      </div>
+                      <div className="text-[10px] font-semibold text-cyan-300 mt-0.5">
+                        %{abcSonuc.ozet[s].deger_orani}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                  {abcSonuc.kalemler.map((k) => (
+                    <div
+                      key={k.ad}
+                      className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="font-semibold text-white truncate">{k.ad}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {k.yillik_deger.toLocaleString("tr-TR", {
+                            maximumFractionDigits: 0,
+                          })}{" "}
+                          TL · Küm: %{k.kumulatif}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                          k.sinif === "A"
+                            ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                            : k.sinif === "B"
+                            ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                            : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                        }`}
+                      >
+                        {k.sinif}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  onClick={abcExcelIndir}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
+                >
+                  📥 ABC Raporunu Excel İndir (.xlsx)
+                </button>
+              </div>
+            )
+          ) : sagSekme === "eoq" ? (
+            (() => {
+              const D = Number(eoqTalep);
+              const S = Number(eoqSiparisMaliyeti);
+              const H = Number(eoqTutmaMaliyeti);
+              const L = Number(eoqTedarikGun);
+              const gecerli = D > 0 && S > 0 && H > 0;
+              const qStar = gecerli ? Math.sqrt((2 * D * S) / H) : 0;
+              const siparisSayisi = gecerli ? D / qStar : 0;
+              const siparisAraligi = gecerli ? 365 / siparisSayisi : 0;
+              const rop = gecerli && L >= 0 ? (D / 365) * L : 0;
+              const toplamSiparisMaliyeti = gecerli ? (D / qStar) * S : 0;
+              const toplamTutmaMaliyeti = gecerli ? (qStar / 2) * H : 0;
+              const toplamMaliyet = toplamSiparisMaliyeti + toplamTutmaMaliyeti;
+
+              return (
+                <div className="space-y-4">
+                  <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      EOQ Parametreleri
+                    </h3>
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="text-[11px] text-slate-400 block mb-1">
+                          Yıllık Talep (D) [Adet]
+                        </label>
+                        <input
+                          type="number"
+                          value={eoqTalep}
+                          onChange={(e) => setEoqTalep(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                        />
                       </div>
                       <div>
                         <label className="text-[11px] text-slate-400 block mb-1">
