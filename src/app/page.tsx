@@ -48,6 +48,30 @@ type AbcSonucu = {
   ozet: Record<"A" | "B" | "C", { adet: number; deger: number; deger_orani: number }>;
 };
 
+type HatIstasyon = {
+  ad: string;
+  sure: number;
+  oncul: string;
+  takt_asti: boolean;
+  doluluk: number;
+  darbogaz: boolean;
+};
+
+type HatSonucu = {
+  uygun: boolean;
+  takt_time: number;
+  toplam_sure: number;
+  gunluk_hedef: number;
+  gunluk_sure_sn: number;
+  istasyon_sayisi: number;
+  teorik_min_istasyon: number;
+  darbogaz_istasyon: string;
+  darbogaz_sure: number;
+  hat_verimliligi: number;
+  denge_kaybi: number;
+  istasyonlar: HatIstasyon[];
+};
+
 type SohbetKaydi = {
   id: string;
   baslik: string;
@@ -89,12 +113,13 @@ export default function Home() {
     ad: string;
   } | null>(null);
   const [surukleniyor, setSurukleniyor] = useState(false);
-  const [sagSekme, setSagSekme] = useState<"opt" | "eoq" | "abc">("opt");
+  const [sagSekme, setSagSekme] = useState<"opt" | "eoq" | "abc" | "hat">("opt");
   const [eoqTalep, setEoqTalep] = useState("10000");
   const [eoqSiparisMaliyeti, setEoqSiparisMaliyeti] = useState("250");
   const [eoqTutmaMaliyeti, setEoqTutmaMaliyeti] = useState("5");
   const [eoqTedarikGun, setEoqTedarikGun] = useState("7");
   const [abcSonuc, setAbcSonuc] = useState<AbcSonucu | null>(null);
+  const [hatSonuc, setHatSonuc] = useState<HatSonucu | null>(null);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -276,6 +301,9 @@ export default function Home() {
       } else if (veri.tip === "abc" && veri.abc?.uygun) {
         setAbcSonuc(veri.abc);
         setSagSekme("abc");
+      } else if (veri.tip === "hat" && veri.hat?.uygun) {
+        setHatSonuc(veri.hat);
+        setSagSekme("hat");
       }
 
       setMesajlar([
@@ -811,138 +839,138 @@ export default function Home() {
             >
               📈 ABC
             </button>
+            <button
+              onClick={() => setSagSekme("hat")}
+              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+                sagSekme === "hat"
+                  ? "bg-cyan-600 text-white shadow"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              ⚡ Hat
+            </button>
           </div>
 
-          {sagSekme === "abc" ? (
-            !abcSonuc ? (
+          {sagSekme === "hat" ? (
+            !hatSonuc ? (
               <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">📈</div>
+                <div className="text-3xl">⚡</div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Sol taraftan bir <strong>Excel/CSV</strong> ürün listesi yükle veya
-                  sohbete <em>&quot;ABC analizi yap&quot;</em> yaz; A/B/C sınıfları ve
-                  Pareto dağılımı burada otomatik oluşsun.
+                  Sol taraftan bir <strong>Excel/CSV</strong> istasyon listesi yükle veya
+                  sohbete <em>&quot;Hat dengeleme yap&quot;</em> yaz; Takt Time, hat
+                  verimliliği ve darboğaz istasyon burada otomatik oluşsun.
                 </p>
                 <button
                   onClick={() =>
                     gonder(
-                      "Şu ürünler için ABC analizi yap: Motor 120 adet 4500 TL, Rulman 2000 adet 85 TL, Kayış 800 adet 120 TL, Vida 15000 adet 2 TL, Conta 4000 adet 15 TL, Sensör 90 adet 1800 TL"
+                      "Şu montaj hattı için hat dengeleme ve Takt Time analizi yap: Kesim 42 sn, Dikiş 68 sn, Kalite Kontrol 35 sn, Ütü 55 sn, Paketleme 28 sn. Günlük hedef 360 adet, günlük çalışma süresi 28800 saniye."
                     )
                   }
                   className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
                 >
-                  ⚡ Örnek ABC Analizi Çalıştır
+                  ⚡ Örnek Hat Dengeleme Çalıştır
                 </button>
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                    Toplam Yıllık Envanter Değeri
+                    Takt Time (Hedef Çevrim Süresi)
                   </div>
                   <div className="text-2xl font-extrabold text-white mt-1">
-                    {abcSonuc.toplam_deger.toLocaleString("tr-TR", {
-                      maximumFractionDigits: 0,
-                    })}{" "}
-                    TL
+                    {hatSonuc.takt_time.toFixed(1)} sn / adet
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    Günlük Hedef: {hatSonuc.gunluk_hedef.toLocaleString("tr-TR")} adet
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  {(["A", "B", "C"] as const).map((s) => {
-                    const renk =
-                      s === "A"
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : s === "B"
-                        ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                        : "border-slate-600 bg-slate-800/60 text-slate-300";
-                    return (
-                      <div key={s} className={`border rounded-xl p-2.5 text-center ${renk}`}>
-                        <div className="text-sm font-extrabold">{s} Sınıfı</div>
-                        <div className="text-[11px] mt-0.5">
-                          {abcSonuc.ozet[s].adet} ürün
-                        </div>
-                        <div className="text-[10px] opacity-80">
-                          %{abcSonuc.ozet[s].deger_orani} değer
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">Hat Verimliliği</div>
+                    <div className="text-sm font-bold text-emerald-300 mt-0.5">
+                      %{hatSonuc.hat_verimliligi.toFixed(1)}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">Denge Kaybı</div>
+                    <div className="text-sm font-bold text-amber-300 mt-0.5">
+                      %{hatSonuc.denge_kaybi.toFixed(1)}
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">Teorik Min. İstasyon</div>
+                    <div className="text-sm font-bold text-white mt-0.5">
+                      {hatSonuc.teorik_min_istasyon} istasyon
+                    </div>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                    <div className="text-[10px] text-slate-400">Mevcut İstasyon</div>
+                    <div className="text-sm font-bold text-white mt-0.5">
+                      {hatSonuc.istasyon_sayisi} istasyon
+                    </div>
+                  </div>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Pareto Sıralaması
+                    İstasyon Süreleri &amp; Darboğaz
                   </h3>
-                  {abcSonuc.kalemler.map((k) => {
-                    const rozet =
-                      k.sinif === "A"
-                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                        : k.sinif === "B"
-                        ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                        : "bg-slate-700 text-slate-300 border-slate-600";
-                    return (
-                      <div
-                        key={k.ad}
-                        className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-white truncate">
-                            {k.ad}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {k.yillik_deger.toLocaleString("tr-TR")} TL · Küm: %{k.kumulatif}
-                          </div>
-                        </div>
+                  {hatSonuc.istasyonlar.map((ist) => (
+                    <div
+                      key={ist.ad}
+                      className="bg-slate-900 border border-slate-800 rounded-xl p-3"
+                    >
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-semibold text-slate-200">{ist.ad}</span>
                         <span
-                          className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border shrink-0 ${rozet}`}
+                          className={
+                            ist.darbogaz
+                              ? "text-rose-400 font-bold"
+                              : ist.takt_asti
+                              ? "text-amber-400 font-semibold"
+                              : "text-emerald-400"
+                          }
                         >
-                          {k.sinif}
+                          {ist.sure} sn {ist.darbogaz ? "🔴" : "🟢"}
                         </span>
                       </div>
-                    );
-                  })}
+                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${
+                            ist.darbogaz
+                              ? "bg-rose-500"
+                              : ist.takt_asti
+                              ? "bg-amber-500"
+                              : "bg-emerald-500"
+                          }`}
+                          style={{ width: `${Math.min(100, ist.doluluk)}%` }}
+                        />
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-1">
+                        Öncül: {ist.oncul} ·{" "}
+                        {ist.takt_asti
+                          ? `Takt Time'ı ${(ist.sure - hatSonuc.takt_time).toFixed(1)} sn aşıyor!`
+                          : "Takt Time içinde"}
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                <button
-                  onClick={abcExcelIndir}
-                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
-                >
-                  📥 ABC Raporunu Excel İndir (.xlsx)
-                </button>
+                <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
+                  <div className="font-bold text-rose-300 mb-1">
+                    🧠 Darboğaz Yorumu
+                  </div>
+                  <p className="text-slate-200">
+                    En yavaş (darboğaz) istasyon:{" "}
+                    <strong>{hatSonuc.darbogaz_istasyon}</strong> (
+                    <strong>{hatSonuc.darbogaz_sure} sn</strong>). Tüm hattın
+                    üretim hızını bu istasyon belirler.
+                  </p>
+                </div>
               </div>
             )
-          ) : sagSekme === "eoq" ? (
-            (() => {
-              const D = parseFloat(eoqTalep) || 0;
-              const S = parseFloat(eoqSiparisMaliyeti) || 0;
-              const H = parseFloat(eoqTutmaMaliyeti) || 0;
-              const L = parseFloat(eoqTedarikGun) || 0;
-              const gecerli = D > 0 && S > 0 && H > 0;
-              const qStar = gecerli ? Math.sqrt((2 * D * S) / H) : 0;
-              const siparisSayisi = gecerli && qStar > 0 ? D / qStar : 0;
-              const siparisAraligi = siparisSayisi > 0 ? 365 / siparisSayisi : 0;
-              const rop = gecerli && L >= 0 ? (D / 365) * L : 0;
-              const toplamSiparisMaliyeti = gecerli && qStar > 0 ? (D / qStar) * S : 0;
-              const toplamTutmaMaliyeti = gecerli ? (qStar / 2) * H : 0;
-              const toplamMaliyet = toplamSiparisMaliyeti + toplamTutmaMaliyeti;
-
-              return (
-                <div className="space-y-4">
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                      EOQ Girdi Parametreleri
-                    </h3>
-                    <div className="space-y-2.5">
-                      <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
-                          Yıllık Talep (D) [Adet]
-                        </label>
-                        <input
-                          type="number"
-                          value={eoqTalep}
-                          onChange={(e) => setEoqTalep(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                        />
+          ) : sagSekme === "abc" ? (
                       </div>
                       <div>
                         <label className="text-[11px] text-slate-400 block mb-1">
