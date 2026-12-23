@@ -2,4 +2,4 @@ fastapi
 uvicorn
 pydantic
 google-genai
-pulp
+pulp==3.3.2
