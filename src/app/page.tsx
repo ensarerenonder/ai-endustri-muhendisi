@@ -31,6 +31,23 @@ type OptimizasyonSonucu = {
   darbogazlar: Darbogaz[];
 };
 
+type AbcKalem = {
+  ad: string;
+  talep: number;
+  birim_fiyat: number;
+  yillik_deger: number;
+  yuzde: number;
+  kumulatif: number;
+  sinif: "A" | "B" | "C";
+};
+
+type AbcSonucu = {
+  uygun: boolean;
+  toplam_deger: number;
+  kalemler: AbcKalem[];
+  ozet: Record<"A" | "B" | "C", { adet: number; deger: number; deger_orani: number }>;
+};
+
 type SohbetKaydi = {
   id: string;
   baslik: string;
@@ -72,11 +89,12 @@ export default function Home() {
     ad: string;
   } | null>(null);
   const [surukleniyor, setSurukleniyor] = useState(false);
-  const [sagSekme, setSagSekme] = useState<"opt" | "eoq">("opt");
+  const [sagSekme, setSagSekme] = useState<"opt" | "eoq" | "abc">("opt");
   const [eoqTalep, setEoqTalep] = useState("10000");
   const [eoqSiparisMaliyeti, setEoqSiparisMaliyeti] = useState("250");
   const [eoqTutmaMaliyeti, setEoqTutmaMaliyeti] = useState("5");
   const [eoqTedarikGun, setEoqTedarikGun] = useState("7");
+  const [abcSonuc, setAbcSonuc] = useState<AbcSonucu | null>(null);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -255,6 +273,9 @@ export default function Home() {
         if (veri.eoq.tedarik_gun != null)
           setEoqTedarikGun(String(veri.eoq.tedarik_gun));
         setSagSekme("eoq");
+      } else if (veri.tip === "abc" && veri.abc?.uygun) {
+        setAbcSonuc(veri.abc);
+        setSagSekme("abc");
       }
 
       setMesajlar([
@@ -389,6 +410,22 @@ export default function Home() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(planVerisi), "Üretim Planı");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(makineVerisi), "Makine Analizi");
     XLSX.writeFile(wb, "optimizasyon_raporu.xlsx");
+  }
+
+  function abcExcelIndir() {
+    if (!abcSonuc) return;
+    const wb = XLSX.utils.book_new();
+    const satirlar = abcSonuc.kalemler.map((k) => ({
+      Ürün: k.ad,
+      "Yıllık Talep": k.talep,
+      "Birim Fiyat (TL)": k.birim_fiyat,
+      "Yıllık Değer (TL)": k.yillik_deger,
+      "Değer Payı (%)": k.yuzde,
+      "Kümülatif (%)": k.kumulatif,
+      Sınıf: k.sinif,
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(satirlar), "ABC Analizi");
+    XLSX.writeFile(wb, "abc_envanter_analizi.xlsx");
   }
 
   return (
@@ -727,135 +764,135 @@ export default function Home() {
           <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setSagSekme("opt")}
-              className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
                 sagSekme === "opt"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              📊 Üretim Opt.
+              📊 Üretim
             </button>
             <button
               onClick={() => setSagSekme("eoq")}
-              className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
                 sagSekme === "eoq"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              📦 EOQ Analizi
+              📦 EOQ
+            </button>
+            <button
+              onClick={() => setSagSekme("abc")}
+              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition ${
+                sagSekme === "abc"
+                  ? "bg-cyan-600 text-white shadow"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              📈 ABC
             </button>
           </div>
 
-          {sagSekme === "eoq" ? (
-            (() => {
-              const D = parseFloat(eoqTalep) || 0;
-              const S = parseFloat(eoqSiparisMaliyeti) || 0;
-              const H = parseFloat(eoqTutmaMaliyeti) || 0;
-              const L = parseFloat(eoqTedarikGun) || 0;
-              const gecerli = D > 0 && S > 0 && H > 0;
-              const qStar = gecerli ? Math.sqrt((2 * D * S) / H) : 0;
-              const siparisSayisi = gecerli ? D / qStar : 0;
-              const gunArasi = gecerli ? 365 / siparisSayisi : 0;
-              const toplamSiparisMaliyeti = gecerli ? (D / qStar) * S : 0;
-              const toplamTutmaMaliyeti = gecerli ? (qStar / 2) * H : 0;
-              const toplamMaliyet = toplamSiparisMaliyeti + toplamTutmaMaliyeti;
-              const rop = gecerli && L >= 0 ? (D / 365) * L : 0;
-
-              return (
-                <div className="space-y-4">
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                      EOQ Girdi Parametreleri
-                    </h2>
-                    <div className="space-y-2.5">
-                      <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
-                          Yıllık Talep (D) [Adet]
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={eoqTalep}
-                          onChange={(e) => setEoqTalep(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
-                          Sipariş Maliyeti (S) [TL / Sipariş]
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={eoqSiparisMaliyeti}
-                          onChange={(e) => setEoqSiparisMaliyeti(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
-                          Yıllık Elde Tutma Maliyeti (H) [TL / Birim]
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.1"
-                          value={eoqTutmaMaliyeti}
-                          onChange={(e) => setEoqTutmaMaliyeti(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
-                          Tedarik Süresi (L) [Gün]
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={eoqTedarikGun}
-                          onChange={(e) => setEoqTedarikGun(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                        />
-                      </div>
-                    </div>
+          {sagSekme === "abc" ? (
+            !abcSonuc ? (
+              <div className="space-y-4 text-center py-12 px-2">
+                <div className="text-3xl">📈</div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Sol taraftan bir <strong>Excel/CSV</strong> ürün listesi yükle veya
+                  sohbete <em>&quot;ABC analizi yap&quot;</em> yaz; A/B/C sınıfları ve
+                  Pareto dağılımı burada otomatik oluşsun.
+                </p>
+                <button
+                  onClick={() =>
+                    gonder(
+                      "Şu ürünler için ABC analizi yap: Motor 120 adet 4500 TL, Rulman 2000 adet 85 TL, Kayış 800 adet 120 TL, Vida 15000 adet 2 TL, Conta 4000 adet 15 TL, Sensör 90 adet 1800 TL"
+                    )
+                  }
+                  className="text-xs px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
+                >
+                  ⚡ Örnek ABC Analizi Çalıştır
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                    Toplam Yıllık Envanter Değeri
                   </div>
+                  <div className="text-2xl font-extrabold text-white mt-1">
+                    {abcSonuc.toplam_deger.toLocaleString("tr-TR", {
+                      maximumFractionDigits: 0,
+                    })}{" "}
+                    TL
+                  </div>
+                </div>
 
-                  {gecerli ? (
-                    <>
-                      <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                          Optimal Sipariş Miktarı (Q*)
+                <div className="grid grid-cols-3 gap-2">
+                  {(["A", "B", "C"] as const).map((s) => {
+                    const renk =
+                      s === "A"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : s === "B"
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                        : "border-slate-600 bg-slate-800/60 text-slate-300";
+                    return (
+                      <div key={s} className={`border rounded-xl p-2.5 text-center ${renk}`}>
+                        <div className="text-sm font-extrabold">{s} Sınıfı</div>
+                        <div className="text-[11px] mt-0.5">
+                          {abcSonuc.ozet[s].adet} ürün
                         </div>
-                        <div className="text-2xl font-extrabold text-white mt-1">
-                          {Math.round(qStar).toLocaleString("tr-TR")} adet
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-1">
-                          Tam değer: {qStar.toFixed(2)} adet
+                        <div className="text-[10px] opacity-80">
+                          %{abcSonuc.ozet[s].deger_orani} değer
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
-                            Yıllık Sipariş Sayısı
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Pareto Sıralaması
+                  </h3>
+                  {abcSonuc.kalemler.map((k) => {
+                    const rozet =
+                      k.sinif === "A"
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                        : k.sinif === "B"
+                        ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                        : "bg-slate-700 text-slate-300 border-slate-600";
+                    return (
+                      <div
+                        key={k.ad}
+                        className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-white truncate">
+                            {k.ad}
                           </div>
-                          <div className="text-sm font-bold text-white mt-0.5">
-                            {siparisSayisi.toFixed(1)} kez
+                          <div className="text-[10px] text-slate-400">
+                            {k.yillik_deger.toLocaleString("tr-TR")} TL · Küm: %{k.kumulatif}
                           </div>
                         </div>
-                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
-                            Sipariş Aralığı
-                          </div>
-                          <div className="text-sm font-bold text-white mt-0.5">
-                            {gunArasi.toFixed(1)} gün
-                          </div>
-                        </div>
-                        <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
-                            Yeniden Sipariş (ROP)
-                          </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border shrink-0 ${rozet}`}
+                        >
+                          {k.sinif}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  onClick={abcExcelIndir}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
+                >
+                  📥 ABC Raporunu Excel İndir (.xlsx)
+                </button>
+              </div>
+            )
+          ) : sagSekme === "eoq" ? (
                           <div className="text-sm font-bold text-emerald-300 mt-0.5">
                             {Math.ceil(rop).toLocaleString("tr-TR")} adet
                           </div>
