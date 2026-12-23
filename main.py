@@ -159,11 +159,76 @@ def or_tools_coz(model_verisi: dict) -> dict:
     }
 
 
+def abc_analizi_coz(kalemler: list[dict]) -> dict:
+    """
+    ABC Envanter Analizi (Pareto 80/15/5) hesaplar.
+    Her kalem için: {"ad": str, "talep": float, "birim_fiyat": float} veya {"ad": str, "yillik_deger": float}
+    """
+    islenmis = []
+    for k in kalemler:
+        ad = str(k.get("ad", "Ürün")).strip()
+        if k.get("yillik_deger") is not None:
+            deger = float(k["yillik_deger"])
+            talep = float(k.get("talep", 0) or 0)
+            fiyat = float(k.get("birim_fiyat", 0) or 0)
+        else:
+            talep = float(k.get("talep", 0) or 0)
+            fiyat = float(k.get("birim_fiyat", 0) or 0)
+            deger = talep * fiyat
+        if deger > 0:
+            islenmis.append({
+                "ad": ad,
+                "talep": talep,
+                "birim_fiyat": fiyat,
+                "yillik_deger": round(deger, 2),
+            })
+
+    if not islenmis:
+        return {"uygun": False, "hata": "Geçerli pozitif değerli ürün bulunamadı."}
+
+    islenmis.sort(key=lambda x: x["yillik_deger"], reverse=True)
+    toplam_deger = sum(x["yillik_deger"] for x in islenmis)
+
+    kumulatif = 0.0
+    sayac = {"A": 0, "B": 0, "C": 0}
+    deger_toplam = {"A": 0.0, "B": 0.0, "C": 0.0}
+
+    for item in islenmis:
+        pay = (item["yillik_deger"] / toplam_deger) * 100
+        onceki_kum = kumulatif
+        kumulatif += pay
+        if onceki_kum < 80.0:
+            sinif = "A"
+        elif onceki_kum < 95.0:
+            sinif = "B"
+        else:
+            sinif = "C"
+        item["yuzde"] = round(pay, 1)
+        item["kumulatif"] = round(min(100.0, kumulatif), 1)
+        item["sinif"] = sinif
+        sayac[sinif] += 1
+        deger_toplam[sinif] += item["yillik_deger"]
+
+    return {
+        "uygun": True,
+        "toplam_deger": round(toplam_deger, 2),
+        "kalemler": islenmis,
+        "ozet": {
+            s: {
+                "adet": sayac[s],
+                "deger": round(deger_toplam[s], 2),
+                "deger_orani": round((deger_toplam[s] / toplam_deger) * 100, 1),
+            }
+            for s in ("A", "B", "C")
+        },
+    }
+
+
 @app.get("/")
 def ana_sayfa():
     return {
         "durum": "çalışıyor",
-        "versiyon": "tam-v4-opt-eoq-byok",
+        "versiyon": "tam-v5-opt-eoq-abc-byok",
         "mesaj": "AI Endüstri Mühendisi API aktif!",
     }
 
@@ -207,7 +272,16 @@ def analiz_et(istek: MesajIstegi):
         "tedarik_gun": 5
       }
     }
-    3) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
+    3) Eğer mesaj veya yüklenen Excel/CSV dosyası bir ABC Envanter Analizi (Pareto / ürün listesi) ise:
+    {
+      "tip": "abc",
+      "yanit": "Ürün listesini okudum ve sağdaki ABC Analizi panelinde sınıflandırdım!",
+      "kalemler": [
+        {"ad": "Ürün A", "talep": 1000, "birim_fiyat": 50},
+        {"ad": "Ürün B", "talep": 500, "birim_fiyat": 20}
+      ]
+    }
+    4) Eğer mesaj normal bir sohbet veya teorik Endüstri Mühendisliği sorusu ise:
     {
       "tip": "sohbet",
       "yanit": "Detaylı, yapılandırılmış, anlaşılır ve mühendis bakış açılı Türkçe yanıt."
@@ -308,6 +382,14 @@ def analiz_et(istek: MesajIstegi):
                 "tip": "eoq",
                 "yanit": veri.get("yanit", "EOQ verileri sağ panele aktarıldı."),
                 "eoq": veri["eoq"],
+            }
+
+        if veri.get("tip") == "abc" and veri.get("kalemler"):
+            abc_sonuc = abc_analizi_coz(veri["kalemler"])
+            return {
+                "tip": "abc",
+                "yanit": veri.get("yanit", "ABC Analizi tamamlandı."),
+                "abc": abc_sonuc,
             }
 
         return {
