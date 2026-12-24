@@ -81,6 +81,13 @@ type HatSonucu = {
   hat_verimliligi: number;
   denge_kaybi: number;
   istasyonlar: HatIstasyon[];
+  rpw?: {
+    uygun: boolean;
+    hata?: string;
+    istasyonlar: { gorevler: string[]; sure: number }[];
+    verimlilik: number;
+    uyarilar: string[];
+  };
   hata?: string;
 };
 
@@ -158,8 +165,8 @@ const MODULLER: Record<Modul, { soru: string; sablon: (string | number)[][] }> =
     sablon: [["Ürün", "Yıllık Talep", "Birim Fiyat (TL)"], ["Motor", 120, 2500], ["Rulman", 3000, 45], ["Kayış", 800, 60], ["Vida", 20000, 0.5]],
   },
   hat: {
-    soru: "Hat analizi yap: Kesim 42 sn, Dikiş 68 sn, Ütü 55 sn, Kontrol 30 sn, Paketleme 48 sn. Günlük hedef 400 adet, günlük çalışma süresi 28800 sn.",
-    sablon: [["İstasyon", "Süre (sn)", "Öncül", "Günlük Hedef", "Günlük Süre (sn)"], ["Kesim", 42, "-", 400, 28800], ["Dikiş", 68, "Kesim", "", ""], ["Ütü", 55, "Dikiş", "", ""]],
+    soru: "Hat dengeleme yap. Görevler: A 40 sn (öncül yok), B 30 sn (öncül A), C 20 sn (öncül A), D 35 sn (öncül B), E 25 sn (öncül C), F 30 sn (öncül D ve E), G 20 sn (öncül F). Günlük hedef 384 adet, günlük çalışma süresi 28800 sn.",
+    sablon: [["Görev", "Süre (sn)", "Öncüller", "Günlük Hedef", "Günlük Süre (sn)"], ["A", 40, "-", 384, 28800], ["B", 30, "A", "", ""], ["C", 20, "A", "", ""], ["D", 35, "B", "", ""], ["E", 25, "C", "", ""], ["F", 30, "D, E", "", ""], ["G", 20, "F", "", ""]],
   },
   oee: {
     soru: "OEE analizi yap: Planlanan üretim süresi 480 dakika, plansız duruş 45 dakika, ideal çevrim süresi 30 saniye, toplam üretim 780 adet, hatalı (fire) üretim 22 adet.",
@@ -834,6 +841,7 @@ export default function Home() {
         <table><thead><tr><th>İstasyon</th><th>Süre</th><th>Doluluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
         <h3>İstasyon Süreleri vs Takt Time (${hatSonuc.takt_time} sn)</h3>
         <div class="chart-box">${grafik}</div>
+        ${hatSonuc.rpw?.uygun ? `<h3>Dengelenmiş Hat (RPW) — Verimlilik %${hatSonuc.rpw.verimlilik}</h3><table><thead><tr><th>İstasyon</th><th>Görevler</th><th>Süre</th></tr></thead><tbody>${hatSonuc.rpw.istasyonlar.map((x, n) => `<tr><td>${n + 1}</td><td>${x.gorevler.join(", ")}</td><td>${x.sure} sn</td></tr>`).join("")}</tbody></table>` : ""}
       `;
     } else if (sagSekme === "oee" && oeeSonuc) {
       icerikHtml = `
@@ -1716,6 +1724,42 @@ export default function Home() {
                     </div>
                   );
                 })()}
+
+                {hatSonuc.rpw && (
+                  <div className="bg-slate-900 border border-emerald-500/30 rounded-xl p-3 space-y-2 text-xs">
+                    <div className="font-bold text-emerald-300">⚖️ Dengelenmiş Hat (RPW)</div>
+                    {!hatSonuc.rpw.uygun ? (
+                      <div className="text-amber-300">⚠️ {hatSonuc.rpw.hata}</div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-2 gap-2 text-center">
+                          <div className="bg-slate-950 rounded-lg p-2">
+                            <div className="text-slate-400">Önce (her görev ayrı)</div>
+                            <div className="text-slate-200 font-bold">{hatSonuc.istasyon_sayisi} istasyon · %{hatSonuc.hat_verimliligi}</div>
+                          </div>
+                          <div className="bg-emerald-950/40 rounded-lg p-2">
+                            <div className="text-slate-400">Sonra</div>
+                            <div className="text-emerald-300 font-bold">{hatSonuc.rpw.istasyonlar.length} istasyon · %{hatSonuc.rpw.verimlilik}</div>
+                          </div>
+                        </div>
+                        {hatSonuc.rpw.istasyonlar.map((ist, n) => (
+                          <div key={n}>
+                            <div className="flex justify-between gap-2 text-slate-200">
+                              <span>İstasyon {n + 1}: {ist.gorevler.join(", ")}</span>
+                              <span className="shrink-0">{ist.sure} sn</span>
+                            </div>
+                            <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+                              <div className="h-full bg-emerald-500" style={{ width: `${Math.min(100, (ist.sure / hatSonuc.takt_time) * 100)}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                        {hatSonuc.rpw.uyarilar.map((u) => (
+                          <div key={u} className="text-amber-300">⚠️ {u}</div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
                   <div className="font-bold text-rose-300 mb-1">
