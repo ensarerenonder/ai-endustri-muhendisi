@@ -353,6 +353,70 @@ def hat_dengeleme_coz(veri: dict) -> dict:
         "hat_verimliligi": round(hat_verimliligi, 1),
         "denge_kaybi": round(denge_kaybi, 1),
         "istasyonlar": islenmis,
+        "rpw": rpw_dengele(islenmis, takt_time),
+    }
+
+
+def rpw_dengele(gorevler: list[dict], takt: float) -> dict:
+    """RPW (Konum Ağırlıklı) yöntemiyle görevleri istasyonlara atar."""
+    sure = {g["ad"]: g["sure"] for g in gorevler}
+    if len(sure) != len(gorevler):
+        return {"uygun": False, "hata": "Aynı adlı görevler var; her göreve farklı bir ad verin."}
+    uzun = [ad for ad, s in sure.items() if s > takt + 1e-9]
+    if uzun:
+        return {"uygun": False, "hata": f"Takt süresinden uzun görev var: {', '.join(uzun)}. Görevi bölün veya paralel istasyon kurun."}
+
+    uyarilar = []
+    onculler = {}
+    for g in gorevler:
+        ham = g["oncul"]
+        # Ad virgül içermiyorsa "A, B" iki öncüldür
+        adlar = [ham] if ham in sure else [x.strip() for x in ham.split(",") if x.strip() not in ("", "-")]
+        tanimsiz = [a for a in adlar if a not in sure]
+        if tanimsiz:
+            uyarilar.append(f"'{g['ad']}' için tanımsız öncül yok sayıldı: {', '.join(tanimsiz)}")
+        onculler[g["ad"]] = {a for a in adlar if a in sure}
+    if not any(onculler.values()):
+        uyarilar.append("Öncül ilişkisi verilmedi; görevler her sırayla yapılabilir kabul edildi.")
+
+    # Döngü kontrolü
+    biten: set = set()
+    while len(biten) < len(sure):
+        hazir = [a for a in sure if a not in biten and onculler[a] <= biten]
+        if not hazir:
+            return {"uygun": False, "hata": "Öncül ilişkilerinde döngü var."}
+        biten.update(hazir)
+
+    def ardillar(ad: str) -> set:
+        bulunan, yigin = set(), [ad]
+        while yigin:
+            x = yigin.pop()
+            for y in sure:
+                if x in onculler[y] and y not in bulunan:
+                    bulunan.add(y)
+                    yigin.append(y)
+        return bulunan
+
+    agirlik = {a: sure[a] + sum(sure[b] for b in ardillar(a)) for a in sure}
+    atanan: set = set()
+    istasyonlar = [{"gorevler": [], "sure": 0.0}]
+    while len(atanan) < len(sure):
+        son = istasyonlar[-1]
+        uygunlar = [a for a in sure if a not in atanan and onculler[a] <= atanan and son["sure"] + sure[a] <= takt + 1e-9]
+        if not uygunlar:
+            istasyonlar.append({"gorevler": [], "sure": 0.0})
+            continue
+        sec = max(uygunlar, key=lambda a: agirlik[a])
+        son["gorevler"].append(sec)
+        son["sure"] = round(son["sure"] + sure[sec], 2)
+        atanan.add(sec)
+
+    cevrim = max(i["sure"] for i in istasyonlar)
+    return {
+        "uygun": True,
+        "istasyonlar": istasyonlar,
+        "verimlilik": round(sum(sure.values()) / (len(istasyonlar) * cevrim) * 100, 1),
+        "uyarilar": uyarilar,
     }
 
 
@@ -606,6 +670,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
         "gunluk_sure_sn": 28800
       }
     }
+    Hat probleminde birden fazla öncül varsa "oncul" alanına virgülle yaz (örn: "B, C"); öncül yoksa "-" yaz.
     5) Eğer mesaj veya yüklenen Excel/CSV dosyası bir OEE (Genel Ekipman Etkinliği) problemi ise:
     {
       "tip": "oee",
