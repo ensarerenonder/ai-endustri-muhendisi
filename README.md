@@ -17,7 +17,7 @@ Teorik sorulara verilen sohbet cevapları doğrudan Gemini’den gelir.
 | Üretim | Tam sayılı programlama ile en kârlı üretim planı ve darboğaz analizi |
 | EOQ | Ekonomik sipariş miktarı, yeniden sipariş noktası, maliyet eğrisi |
 | ABC | Envanteri yıllık değere göre sınıflandırma, Pareto grafiği |
-| Hat Analizi | Takt süresi, darboğaz istasyon, hat verimliliği |
+| Hat Analizi | Takt süresi, darboğaz analizi ve RPW ile hat dengeleme |
 | OEE | Kullanılabilirlik, performans ve kalite |
 | CPM | Kritik yol, bolluklar, Gantt şeması |
 | M/M/1 | Kuyruk uzunluğu ve bekleme süreleri |
@@ -58,6 +58,6 @@ npm run dev
 
 ## Sınırlar
 
-- Hat modülü mevcut hattı analiz eder; görevleri istasyonlara yeniden atamaz.
+- RPW sezgisel bir yöntemdir; en az istasyon sayısını her zaman garanti etmez.
 - Yapay zeka sayıları yanlış okuyabilir. Sonuçları kullanmadan önce kontrol et.
 - Ücretsiz sunucu uykudaysa ilk istek yaklaşık bir dakika sürebilir.
