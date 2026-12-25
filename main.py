@@ -440,6 +440,11 @@ def oee_hesapla(veri: dict) -> dict:
     if planlanan <= 0 or ideal_sn <= 0 or toplam <= 0:
         return {"uygun": False, "hata": "Planlanan süre, ideal çevrim süresi ve toplam üretim pozitif olmalıdır."}
 
+    if durus < 0 or hatali < 0:
+        return {"uygun": False, "hata": "Duruş süresi ve hatalı üretim negatif olamaz."}
+    if hatali > toplam:
+        return {"uygun": False, "hata": "Hatalı üretim toplam üretimden fazla olamaz."}
+
     calisma_suresi = max(0.0, planlanan - durus)
     if calisma_suresi <= 0:
         return {"uygun": False, "hata": "Çalışma süresi 0 veya negatif olamaz."}
@@ -506,7 +511,9 @@ def cpm_hesapla(veri: dict) -> dict:
             onculler = [x.strip() for x in onculler.split(",") if x.strip() and x.strip() != "-"]
         elif isinstance(onculler, list):
             onculler = [str(x).strip() for x in onculler if str(x).strip() and str(x).strip() != "-"]
-        if ad and sure >= 0:
+        if sure < 0:
+            return {"uygun": False, "hata": f"'{ad}' görevinin süresi negatif olamaz."}
+        if ad:
             gorevler[ad] = {"ad": ad, "sure": sure, "onculler": onculler, "ardillar": []}
 
     if not gorevler:
