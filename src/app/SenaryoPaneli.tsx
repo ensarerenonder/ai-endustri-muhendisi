@@ -1,5 +1,7 @@
 "use client";
 
+import Ikon from "./Ikon";
+
 import { useEffect, useState } from "react";
 
 type Veriler = {
@@ -62,7 +64,7 @@ export default function SenaryoPaneli({ apiUrl, veriler, ilkKar }: { apiUrl: str
   return (
     <div className="bg-slate-900 border border-cyan-500/30 rounded-xl p-3 space-y-3 text-xs">
       <div className="flex justify-between items-center">
-        <span className="font-bold text-cyan-300">🎚️ Ya şöyle olsaydı?</span>
+        <span className="font-bold text-cyan-300"><Ikon ad="ayar" /> Ya şöyle olsaydı?</span>
         {degisti && (
           <button
             onClick={() => { setModel(veriler); setCozum(null); setDurum(""); }}
@@ -99,7 +101,7 @@ export default function SenaryoPaneli({ apiUrl, veriler, ilkKar }: { apiUrl: str
         </div>
       ))}
 
-      {durum && <div className="text-amber-300">⚠️ {durum}</div>}
+      {durum && <div className="text-amber-300"><Ikon ad="uyari" /> {durum}</div>}
 
       {degisti && cozum && (
         <div className="border-t border-slate-800 pt-2 space-y-1 text-slate-200">
