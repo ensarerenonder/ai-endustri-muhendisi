@@ -586,6 +586,20 @@ def cpm_hesapla(veri: dict) -> dict:
     }
 
 
+def optimizasyon_ozeti(sonuc: dict) -> str:
+    """Sohbet cevabını Gemini'den değil, çözücünün sonucundan yazar."""
+    if not sonuc.get("uygun"):
+        return sonuc.get("hata", "Bu problem çözülemedi.")
+    satirlar = ["Modeli çözdüm. En kârlı üretim planı:"]
+    satirlar += [f"- {u}: {v['adet']} adet" for u, v in sonuc["uretim_plani"].items()]
+    kar = f"{sonuc['max_kar']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    satirlar.append(f"**Maksimum kâr: {kar} TL**")
+    darbogaz = [m["makine"] for m in sonuc["makine_raporu"] if m["darbogaz"]]
+    if darbogaz:
+        satirlar.append(f"Darboğaz: {', '.join(darbogaz)}")
+    return "\n".join(satirlar)
+
+
 @app.get("/")
 def ana_sayfa():
     return {
@@ -821,14 +835,14 @@ def analiz_et(istek: MesajIstegi, request: Request):
             sonuc = or_tools_coz(veri["model"])
             return {
                 "tip": "optimizasyon",
-                "yanit": veri.get("yanit", "Optimizasyon tamamlandı."),
+                "yanit": optimizasyon_ozeti(sonuc),
                 "sonuc": sonuc,
             }
 
         if veri.get("tip") == "eoq" and veri.get("eoq"):
             return {
                 "tip": "eoq",
-                "yanit": veri.get("yanit", "EOQ verileri sonuç bölümüne aktarıldı."),
+                "yanit": "EOQ verileri sonuç bölümüne aktarıldı.",
                 "eoq": veri["eoq"],
             }
 
@@ -836,7 +850,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
             abc_sonuc = abc_analizi_coz(veri["kalemler"])
             return {
                 "tip": "abc",
-                "yanit": veri.get("yanit", "ABC Analizi tamamlandı."),
+                "yanit": "ABC Analizi tamamlandı.",
                 "abc": abc_sonuc,
             }
 
@@ -844,7 +858,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
             hat_sonuc = hat_dengeleme_coz(veri["hat"])
             return {
                 "tip": "hat",
-                "yanit": veri.get("yanit", "Hat dengeleme analizi tamamlandı."),
+                "yanit": "Hat dengeleme analizi tamamlandı.",
                 "hat": hat_sonuc,
             }
 
@@ -852,7 +866,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
             oee_sonuc = oee_hesapla(veri["oee"])
             return {
                 "tip": "oee",
-                "yanit": veri.get("yanit", "OEE analizi tamamlandı."),
+                "yanit": "OEE analizi tamamlandı.",
                 "oee": oee_sonuc,
             }
 
@@ -860,14 +874,14 @@ def analiz_et(istek: MesajIstegi, request: Request):
             cpm_sonuc = cpm_hesapla(veri["cpm"])
             return {
                 "tip": "cpm",
-                "yanit": veri.get("yanit", "CPM (Kritik Yol) analizi tamamlandı."),
+                "yanit": "CPM (Kritik Yol) analizi tamamlandı.",
                 "cpm": cpm_sonuc,
             }
 
         if veri.get("tip") == "kuyruk" and veri.get("kuyruk"):
             return {
                 "tip": "kuyruk",
-                "yanit": veri.get("yanit", "Kuyruk teorisi (M/M/1) verileri sonuç bölümüne aktarıldı."),
+                "yanit": "Kuyruk teorisi (M/M/1) verileri sonuç bölümüne aktarıldı.",
                 "kuyruk": veri["kuyruk"],
             }
 
