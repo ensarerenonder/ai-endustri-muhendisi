@@ -1,4 +1,5 @@
 import base64
+import binascii
 import json
 import logging
 import os
@@ -30,18 +31,54 @@ app.add_middleware(
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 default_client = genai.Client(api_key=API_KEY) if API_KEY else None
 
+# Kullanıcı anahtarları için sınırlı bellek içi istemci önbelleği
+_kullanici_istemcileri: dict[str, tuple[float, genai.Client]] = {}
+_istemci_kilidi = Lock()
+MAKS_ISTENCI_CACHE = 64
+ISTENCI_TTL_SN = 3600
+
+
+def _istemci_al(kullanici_api_key: str | None) -> genai.Client | None:
+    anahtar = (kullanici_api_key or "").strip()
+    if not anahtar:
+        return default_client
+
+    simdi = time.monotonic()
+    with _istemci_kilidi:
+        for k, (ts, _) in list(_kullanici_istemcileri.items()):
+            if simdi - ts > ISTENCI_TTL_SN:
+                del _kullanici_istemcileri[k]
+
+        kayit = _kullanici_istemcileri.get(anahtar)
+        if kayit is not None:
+            _kullanici_istemcileri[anahtar] = (simdi, kayit[1])
+            return kayit[1]
+
+        yeni = genai.Client(api_key=anahtar)
+        if len(_kullanici_istemcileri) >= MAKS_ISTENCI_CACHE:
+            en_eski = min(_kullanici_istemcileri.items(), key=lambda item: item[1][0])[0]
+            del _kullanici_istemcileri[en_eski]
+        _kullanici_istemcileri[anahtar] = (simdi, yeni)
+        return yeni
+
 
 # --- İstek sınırı ve boyut sınırı ---
 DAKIKADA_IP_SINIRI = 10
 DAKIKADA_TOPLAM_SINIR = 60  # IP taklit edilse bile kotayı korur
-MAKS_DOSYA_KARAKTER = 7_000_000  # base64, yaklaşık 5 MB dosya
+MAKS_DOSYA_BYTE = 5 * 1024 * 1024  # 5 MB ham dosya sınırı
+MAKS_DOSYA_KARAKTER = 7_100_000  # base64 üst sınırı
 MAKS_MESAJ_KARAKTER = 200_000
 
 _istekler: dict[str, deque] = {}
 _kilit = Lock()
 
 
-def istek_siniri_kontrol(request: Request, kova: str = "ai", ip_siniri: int = DAKIKADA_IP_SINIRI, toplam_sinir: int = DAKIKADA_TOPLAM_SINIR) -> None:
+def istek_siniri_kontrol(
+    request: Request,
+    kova: str = "ai",
+    ip_siniri: int = DAKIKADA_IP_SINIRI,
+    toplam_sinir: int = DAKIKADA_TOPLAM_SINIR,
+) -> None:
     """Son 60 saniyedeki istekleri bellekte sayar (tek sunucu için yeterli)."""
     iletilen = request.headers.get("x-forwarded-for", "")
     ip = iletilen.split(",")[0].strip() or (request.client.host if request.client else "bilinmiyor")
@@ -66,6 +103,49 @@ def istek_siniri_kontrol(request: Request, kova: str = "ai", ip_siniri: int = DA
         _istekler.setdefault(anahtar_ip, deque()).append(simdi)
 
 
+def _base64_coz_guvenli(b64_metin: str) -> bytes:
+    temiz = re.sub(r"\s+", "", b64_metin)
+    if len(temiz) > MAKS_DOSYA_KARAKTER:
+        raise HTTPException(status_code=413, detail="Dosya çok büyük. En fazla 5 MB yükleyebilirsiniz.")
+    try:
+        veri = base64.b64decode(temiz, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Geçersiz base64 dosya verisi.") from exc
+    if len(veri) > MAKS_DOSYA_BYTE:
+        raise HTTPException(status_code=413, detail="Dosya boyutu 5 MB sınırını aşıyor.")
+    return veri
+
+
+def _json_ayristir_guvenli(ham_metin: str) -> dict:
+    metin = ham_metin.strip()
+    if metin.startswith("```"):
+        metin = re.sub(r"^```(?:json)?\s*", "", metin, flags=re.IGNORECASE)
+        metin = re.sub(r"\s*```$", "", metin)
+
+    adaylar = [metin]
+    eslesme = re.search(r"\{.*\}", metin, flags=re.DOTALL)
+    if eslesme and eslesme.group(0) != metin:
+        adaylar.append(eslesme.group(0))
+
+    son_hata: Exception | None = None
+    for aday in adaylar:
+        try:
+            parsed = json.loads(aday)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError as exc:
+            son_hata = exc
+            duzeltilmis = re.sub(r'\\(?!["\\/bfnrtu])', r"\\\\", aday)
+            try:
+                parsed = json.loads(duzeltilmis)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError as exc2:
+                son_hata = exc2
+
+    raise ValueError(f"Geçerli JSON nesnesi ayrıştırılamadı: {son_hata}")
+
+
 class MesajIstegi(BaseModel):
     mesaj: str
     gecmis: list[dict] = []
@@ -88,15 +168,16 @@ def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep:
     karlar = [float(urunler[u]) for u in urun_adlari]
     kapasiteler = [float(makineler[m]) for m in makine_adlari]
 
-    # Önce PuLP varsa onunla hızlı ve kesin çöz (büyük problemlerde ve 200+ değerlerde ideal)
+    # Önce PuLP varsa onunla hızlı ve kesin çöz
     try:
         import pulp
+
         m = pulp.LpProblem("uretim", pulp.LpMaximize)
         x = {
             u: pulp.LpVariable(
                 f"x{i}",
                 lowBound=0,
-                upBound=float(talep[u]) if (talep and u in talep and talep[u] is not None) else None,
+                upBound=float(talep[u]) if (talep and talep.get(u) is not None) else None,
                 cat="Integer",
             )
             for i, u in enumerate(urun_adlari)
@@ -117,21 +198,19 @@ def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep:
     except ImportError:
         pass
 
-    # PuLP kurulu değilse sabit 200 sınırı OLMADAN makine kapasitesine göre dinamik üst sınır hesapla
+    # PuLP kurulu değilse dinamik üst sınırlı saf Python DFS
     ust_sinirlar = []
     for u in urun_adlari:
-        has_talep = talep and u in talep and talep[u] is not None
-        bound = int(talep[u]) if has_talep else None
-        for m, kap in zip(makine_adlari, kapasiteler):
-            sure = float(sure_matrisi.get(m, {}).get(u, 0))
+        has_talep = talep and talep.get(u) is not None
+        bound = int(float(talep[u])) if has_talep else None
+        for mak, kap in zip(makine_adlari, kapasiteler):
+            sure = float(sure_matrisi.get(mak, {}).get(u, 0))
             if sure > 0:
                 kap_bound = int((kap + 1e-9) // sure)
                 bound = kap_bound if bound is None else min(bound, kap_bound)
-        if bound is None:
-            bound = 0
-        ust_sinirlar.append(max(0, bound))
+        ust_sinirlar.append(max(0, bound if bound is not None else 0))
 
-    en_iyi_kar = -1.0
+    en_iyi_kar = float("-inf")
     en_iyi_cozum = [0] * len(urun_adlari)
     guncel = [0] * len(urun_adlari)
     kullanilan_kap = [0.0] * len(makine_adlari)
@@ -146,8 +225,8 @@ def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep:
 
         u = urun_adlari[idx]
         max_burada = ust_sinirlar[idx]
-        for mi, m in enumerate(makine_adlari):
-            sure = float(sure_matrisi.get(m, {}).get(u, 0))
+        for mi, mak in enumerate(makine_adlari):
+            sure = float(sure_matrisi.get(mak, {}).get(u, 0))
             if sure > 0:
                 kalan = kapasiteler[mi] - kullanilan_kap[mi]
                 max_burada = min(max_burada, int((kalan + 1e-9) // sure))
@@ -155,20 +234,20 @@ def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep:
         for q in range(max_burada, -1, -1):
             guncel[idx] = q
             uygun = True
-            for mi, m in enumerate(makine_adlari):
-                sure = float(sure_matrisi.get(m, {}).get(u, 0))
+            for mi, mak in enumerate(makine_adlari):
+                sure = float(sure_matrisi.get(mak, {}).get(u, 0))
                 kullanilan_kap[mi] += sure * q
                 if kullanilan_kap[mi] > kapasiteler[mi] + 1e-9:
                     uygun = False
             if uygun:
                 dfs(idx + 1, kar + karlar[idx] * q)
-            for mi, m in enumerate(makine_adlari):
-                sure = float(sure_matrisi.get(m, {}).get(u, 0))
+            for mi, mak in enumerate(makine_adlari):
+                sure = float(sure_matrisi.get(mak, {}).get(u, 0))
                 kullanilan_kap[mi] -= sure * q
 
     dfs(0, 0.0)
 
-    if en_iyi_kar < 0:
+    if en_iyi_kar == float("-inf"):
         return {"uygun": False, "hata": "Bu kısıtlarla uygun (feasible) çözüm bulunamadı."}
 
     uretim_plani = {
@@ -181,12 +260,12 @@ def _tam_sayi_coz_saf(urunler: dict, makineler: dict, sure_matrisi: dict, talep:
 def or_tools_coz(model_verisi: dict) -> dict:
     """
     Saf Python / PuLP ile Tam Sayı Programlama (MIP) çözümü ve
-    +1 birim ek kapasite (darboğaz/marjinal değer) simülasyonu yapar.
+    kritik/yüksek kullanımlı makinelerde +1 birim ek kapasite simülasyonu yapar.
     """
     urunler = model_verisi.get("urunler", {})
     makineler = model_verisi.get("makineler", {})
     sure_matrisi = model_verisi.get("sure_matrisi", {})
-    talep = model_verisi.get("talep_ust_sinir", {})
+    talep = model_verisi.get("talep_ust_sinir", {}) or {}
 
     temel = _tam_sayi_coz_saf(urunler, makineler, sure_matrisi, talep)
     if not temel["uygun"]:
@@ -197,23 +276,28 @@ def or_tools_coz(model_verisi: dict) -> dict:
     urun_adlari = list(urunler.keys())
 
     makine_raporu = []
-    darbogazlar = []
+    darbogaz_adaylari = []
     for m, kap in makineler.items():
         kap_f = float(kap)
         kullanilan = sum(
             float(sure_matrisi.get(m, {}).get(u, 0)) * en_iyi_cozum[i]
             for i, u in enumerate(urun_adlari)
         )
-        oran = (kullanilan / kap_f) * 100 if kap_f > 0 else 0
+        oran = (kullanilan / kap_f) * 100 if kap_f > 0 else 0.0
+        darbogaz = oran >= 98.0
         makine_raporu.append({
             "makine": m,
             "kullanilan": round(kullanilan, 2),
             "kapasite": kap_f,
             "oran": round(oran, 1),
-            "darbogaz": oran >= 98.0,
+            "darbogaz": darbogaz,
         })
+        if oran >= 90.0:
+            darbogaz_adaylari.append((m, kap_f, oran))
 
-        # +1 kapasite birimi marjinal değer simülasyonu
+    # Yalnızca yüksek kullanımlı makinelerde marjinal simülasyon (timeout riskini azaltır)
+    darbogazlar = []
+    for m, kap_f, _ in darbogaz_adaylari[:6]:
         yeni_makineler = dict(makineler)
         yeni_makineler[m] = kap_f + 1.0
         sim = _tam_sayi_coz_saf(urunler, yeni_makineler, sure_matrisi, talep)
@@ -235,10 +319,7 @@ def or_tools_coz(model_verisi: dict) -> dict:
 
 
 def abc_analizi_coz(kalemler: list[dict]) -> dict:
-    """
-    ABC Envanter Analizi (Pareto 80/15/5) hesaplar.
-    Her kalem için: {"ad": str, "talep": float, "birim_fiyat": float} veya {"ad": str, "yillik_deger": float}
-    """
+    """ABC Envanter Analizi (Pareto 80/15/5) hesaplar."""
     islenmis = []
     for k in kalemler:
         ad = str(k.get("ad", "Ürün")).strip()
@@ -300,14 +381,7 @@ def abc_analizi_coz(kalemler: list[dict]) -> dict:
 
 
 def hat_dengeleme_coz(veri: dict) -> dict:
-    """
-    Hat Dengeleme (Line Balancing / Takt Time) hesaplar.
-    Girdi: {
-      "istasyonlar": [{"ad": str, "sure": float, "oncul": str}],
-      "gunluk_hedef": float,
-      "gunluk_sure_sn": float
-    }
-    """
+    """Hat Dengeleme (Line Balancing / Takt Time) hesaplar."""
     istasyonlar = veri.get("istasyonlar", [])
     gunluk_hedef = float(veri.get("gunluk_hedef", 0) or 0)
     gunluk_sure_sn = float(veri.get("gunluk_sure_sn", 28800) or 28800)
@@ -331,7 +405,7 @@ def hat_dengeleme_coz(veri: dict) -> dict:
     en_uzun_istasyon = max(islenmis, key=lambda x: x["sure"])
     darbogaz_sure = en_uzun_istasyon["sure"]
     istasyon_sayisi = len(islenmis)
-    teorik_min_istasyon = int(-(-toplam_sure // takt_time))  # math.ceil
+    teorik_min_istasyon = int(-(-toplam_sure // takt_time))
     hat_verimliligi = (toplam_sure / (istasyon_sayisi * darbogaz_sure)) * 100 if darbogaz_sure > 0 else 0
     denge_kaybi = max(0.0, 100.0 - hat_verimliligi)
 
@@ -370,7 +444,6 @@ def rpw_dengele(gorevler: list[dict], takt: float) -> dict:
     onculler = {}
     for g in gorevler:
         ham = g["oncul"]
-        # Ad virgül içermiyorsa "A, B" iki öncüldür
         adlar = [ham] if ham in sure else [x.strip() for x in ham.split(",") if x.strip() not in ("", "-")]
         tanimsiz = [a for a in adlar if a not in sure]
         if tanimsiz:
@@ -379,7 +452,6 @@ def rpw_dengele(gorevler: list[dict], takt: float) -> dict:
     if not any(onculler.values()):
         uyarilar.append("Öncül ilişkisi verilmedi; görevler her sırayla yapılabilir kabul edildi.")
 
-    # Döngü kontrolü
     biten: set = set()
     while len(biten) < len(sure):
         hazir = [a for a in sure if a not in biten and onculler[a] <= biten]
@@ -421,16 +493,7 @@ def rpw_dengele(gorevler: list[dict], takt: float) -> dict:
 
 
 def oee_hesapla(veri: dict) -> dict:
-    """
-    OEE (Overall Equipment Effectiveness / Genel Ekipman Etkinliği) hesaplar.
-    Girdi: {
-      "planlanan_sure_dk": float,
-      "plansiz_durus_dk": float,
-      "ideal_cevrim_sn": float,
-      "toplam_uretim": float,
-      "hatali_uretim": float
-    }
-    """
+    """OEE (Genel Ekipman Etkinliği) hesaplar."""
     planlanan = float(veri.get("planlanan_sure_dk", 0) or 0)
     durus = float(veri.get("plansiz_durus_dk", 0) or 0)
     ideal_sn = float(veri.get("ideal_cevrim_sn", 0) or 0)
@@ -455,7 +518,6 @@ def oee_hesapla(veri: dict) -> dict:
     performans = ((ideal_sn * toplam) / (calisma_suresi * 60)) * 100
     kalite = (saglam_uretim / toplam) * 100
 
-    # Performans teorik olarak %100'ü aşabilir ama OEE raporlamasında genelde %100 ile sınırlanır
     perf_sinirli = min(100.0, performans)
     oee = (kullanilabilirlik / 100) * (perf_sinirli / 100) * (kalite / 100) * 100
     uyarilar = []
@@ -492,12 +554,7 @@ def oee_hesapla(veri: dict) -> dict:
 
 
 def cpm_hesapla(veri: dict) -> dict:
-    """
-    CPM (Critical Path Method / Kritik Yol Yöntemi) hesaplar.
-    Girdi: {
-      "gorevler": [{"ad": "A", "sure": 5, "onculler": []}]
-    }
-    """
+    """CPM (Kritik Yol Yöntemi) hesaplar."""
     ham = veri.get("gorevler", [])
     if not ham:
         return {"uygun": False, "hata": "Görev listesi bulunamadı."}
@@ -505,6 +562,10 @@ def cpm_hesapla(veri: dict) -> dict:
     gorevler = {}
     for g in ham:
         ad = str(g.get("ad", "")).strip()
+        if not ad:
+            continue
+        if ad in gorevler:
+            return {"uygun": False, "hata": f"'{ad}' adlı görev tekrar ediyor; her göreve farklı bir ad verin."}
         sure = float(g.get("sure", 0) or 0)
         onculler = g.get("onculler", [])
         if isinstance(onculler, str):
@@ -513,8 +574,7 @@ def cpm_hesapla(veri: dict) -> dict:
             onculler = [str(x).strip() for x in onculler if str(x).strip() and str(x).strip() != "-"]
         if sure < 0:
             return {"uygun": False, "hata": f"'{ad}' görevinin süresi negatif olamaz."}
-        if ad:
-            gorevler[ad] = {"ad": ad, "sure": sure, "onculler": onculler, "ardillar": []}
+        gorevler[ad] = {"ad": ad, "sure": sure, "onculler": onculler, "ardillar": []}
 
     if not gorevler:
         return {"uygun": False, "hata": "Geçerli görev bulunamadı."}
@@ -523,15 +583,12 @@ def cpm_hesapla(veri: dict) -> dict:
     for ad, info in gorevler.items():
         tanimsiz_onculler = [o for o in info["onculler"] if o not in gorevler]
         if tanimsiz_onculler:
-            uyarilar.append(
-                f"'{ad}' görevinde tanımsız öncül yok sayıldı: {', '.join(tanimsiz_onculler)}"
-            )
+            uyarilar.append(f"'{ad}' görevinde tanımsız öncül yok sayıldı: {', '.join(tanimsiz_onculler)}")
         gecerli_onculler = [o for o in info["onculler"] if o in gorevler]
         info["onculler"] = gecerli_onculler
         for o in gecerli_onculler:
             gorevler[o]["ardillar"].append(ad)
 
-    # Topolojik sıralama (Kahn)
     giris_sayisi = {ad: len(info["onculler"]) for ad, info in gorevler.items()}
     kuyruk = [ad for ad, d in giris_sayisi.items() if d == 0]
     sira = []
@@ -546,7 +603,6 @@ def cpm_hesapla(veri: dict) -> dict:
     if len(sira) != len(gorevler):
         return {"uygun": False, "hata": "Görevler arasında döngüsel bağımlılık var."}
 
-    # İleri Geçiş (ES, EF)
     for ad in sira:
         g = gorevler[ad]
         g["es"] = max((gorevler[o]["ef"] for o in g["onculler"]), default=0.0)
@@ -554,7 +610,6 @@ def cpm_hesapla(veri: dict) -> dict:
 
     proje_suresi = max(g["ef"] for g in gorevler.values())
 
-    # Geri Geçiş (LS, LF, Bolluk)
     for ad in reversed(sira):
         g = gorevler[ad]
         g["lf"] = min((gorevler[v]["ls"] for v in g["ardillar"]), default=proje_suresi)
@@ -604,7 +659,7 @@ def optimizasyon_ozeti(sonuc: dict) -> str:
 def ana_sayfa():
     return {
         "durum": "çalışıyor",
-        "versiyon": "tam-v8-opt-eoq-abc-hat-oee-cpm-kuyruk",
+        "versiyon": "tam-v8.1-opt-eoq-abc-hat-oee-cpm-kuyruk",
         "mesaj": "AI Endüstri Mühendisi API aktif!",
     }
 
@@ -732,21 +787,15 @@ def analiz_et(istek: MesajIstegi, request: Request):
     """
 
     if istek.kullanici_api_key and istek.kullanici_api_key.strip():
-        # Kendi anahtarı: sitenin kotası harcanmaz, sadece sunucu korunur
         istek_siniri_kontrol(request, "kendi", 30, 300)
     else:
         istek_siniri_kontrol(request)
-    if len(istek.dosya_base64 or "") > MAKS_DOSYA_KARAKTER:
-        raise HTTPException(status_code=413, detail="Dosya çok büyük. En fazla yaklaşık 5 MB yükleyebilirsiniz.")
+
     if len(istek.mesaj) > MAKS_MESAJ_KARAKTER:
         raise HTTPException(status_code=413, detail="Mesaj veya tablo çok uzun. Lütfen daha küçük bir veri gönderin.")
 
     try:
-        aktif_client = (
-            genai.Client(api_key=istek.kullanici_api_key.strip())
-            if istek.kullanici_api_key and istek.kullanici_api_key.strip()
-            else default_client
-        )
+        aktif_client = _istemci_al(istek.kullanici_api_key)
         if aktif_client is None:
             raise HTTPException(
                 status_code=500,
@@ -757,13 +806,17 @@ def analiz_et(istek: MesajIstegi, request: Request):
         if istek.gecmis:
             satirlar = []
             for m in istek.gecmis[-8:]:
+                if not isinstance(m, dict):
+                    continue
                 rol = "Kullanıcı" if m.get("rol") == "user" else "Asistan"
-                satirlar.append(f"{rol}: {m.get('icerik', '')}")
-            baglam_metni = "Önceki Sohbet:\n" + "\n".join(satirlar) + "\n\nYeni Mesaj:\n"
+                icerik = str(m.get("icerik", "") or "")
+                satirlar.append(f"{rol}: {icerik}")
+            if satirlar:
+                baglam_metni = "Önceki Sohbet:\n" + "\n".join(satirlar) + "\n\nYeni Mesaj:\n"
 
         icerik_girdisi: str | list = baglam_metni + istek.mesaj
         if istek.dosya_base64 and istek.dosya_tipi:
-            dosya_bytes = base64.b64decode(istek.dosya_base64)
+            dosya_bytes = _base64_coz_guvenli(istek.dosya_base64)
             ek_not = istek.mesaj or f"Bu '{istek.dosya_adi or 'dosya'}' içindeki tabloyu/problemi incele ve JSON modelini çıkar."
             icerik_girdisi = [
                 types.Part.from_bytes(data=dosya_bytes, mime_type=istek.dosya_tipi),
@@ -783,7 +836,6 @@ def analiz_et(istek: MesajIstegi, request: Request):
         response = None
         son_hata = None
 
-        # Her modelde geçici 503/429 yoğunluğuna karşı kısa bekleme + tekrar deneme (retry)
         for model_adi in model_adaylari:
             for deneme in range(2):
                 try:
@@ -815,80 +867,43 @@ def analiz_et(istek: MesajIstegi, request: Request):
                     detail="Model şu an yoğun, lütfen birkaç saniye sonra tekrar deneyin.",
                 )
             if "API_KEY_INVALID" in hata_str or "API key not valid" in hata_str:
-                # Arayüz bu kodu görünce API anahtarı penceresini açar
                 raise HTTPException(status_code=401, detail="API_KEY_INVALID")
             logging.error("Gemini hatası: %s", hata_str)
             raise HTTPException(status_code=502, detail="Yapay zeka servisinden yanıt alınamadı. Lütfen tekrar deneyin.")
 
-        temiz_metin = response.text.strip()
-        if temiz_metin.startswith("```"):
-            temiz_metin = temiz_metin.strip("`").removeprefix("json").strip()
-
         try:
-            veri = json.loads(temiz_metin)
-        except json.JSONDecodeError:
-            # Gemini matematiksel ifade için geçersiz \escape (\alpha, \frac vb.) üretirse güvenle kaçır
-            duzeltilmis = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', temiz_metin)
-            veri = json.loads(duzeltilmis)
+            veri = _json_ayristir_guvenli(response.text)
+        except ValueError:
+            logging.warning("JSON parse başarısız, düz sohbete düşülüyor.")
+            return {"tip": "sohbet", "yanit": response.text.strip()}
 
-        if veri.get("tip") == "optimizasyon" and veri.get("model"):
+        if veri.get("tip") == "optimizasyon" and isinstance(veri.get("model"), dict):
             sonuc = or_tools_coz(veri["model"])
-            return {
-                "tip": "optimizasyon",
-                "yanit": optimizasyon_ozeti(sonuc),
-                "sonuc": sonuc,
-            }
+            return {"tip": "optimizasyon", "yanit": optimizasyon_ozeti(sonuc), "sonuc": sonuc}
 
-        if veri.get("tip") == "eoq" and veri.get("eoq"):
-            return {
-                "tip": "eoq",
-                "yanit": "EOQ verileri sonuç bölümüne aktarıldı.",
-                "eoq": veri["eoq"],
-            }
+        if veri.get("tip") == "eoq" and isinstance(veri.get("eoq"), dict):
+            return {"tip": "eoq", "yanit": "EOQ verileri sonuç bölümüne aktarıldı.", "eoq": veri["eoq"]}
 
-        if veri.get("tip") == "abc" and veri.get("kalemler"):
+        if veri.get("tip") == "abc" and isinstance(veri.get("kalemler"), list):
             abc_sonuc = abc_analizi_coz(veri["kalemler"])
-            return {
-                "tip": "abc",
-                "yanit": "ABC Analizi tamamlandı.",
-                "abc": abc_sonuc,
-            }
+            return {"tip": "abc", "yanit": "ABC Analizi tamamlandı.", "abc": abc_sonuc}
 
-        if veri.get("tip") == "hat" and veri.get("hat"):
+        if veri.get("tip") == "hat" and isinstance(veri.get("hat"), dict):
             hat_sonuc = hat_dengeleme_coz(veri["hat"])
-            return {
-                "tip": "hat",
-                "yanit": "Hat dengeleme analizi tamamlandı.",
-                "hat": hat_sonuc,
-            }
+            return {"tip": "hat", "yanit": "Hat dengeleme analizi tamamlandı.", "hat": hat_sonuc}
 
-        if veri.get("tip") == "oee" and veri.get("oee"):
+        if veri.get("tip") == "oee" and isinstance(veri.get("oee"), dict):
             oee_sonuc = oee_hesapla(veri["oee"])
-            return {
-                "tip": "oee",
-                "yanit": "OEE analizi tamamlandı.",
-                "oee": oee_sonuc,
-            }
+            return {"tip": "oee", "yanit": "OEE analizi tamamlandı.", "oee": oee_sonuc}
 
-        if veri.get("tip") == "cpm" and veri.get("cpm"):
+        if veri.get("tip") == "cpm" and isinstance(veri.get("cpm"), dict):
             cpm_sonuc = cpm_hesapla(veri["cpm"])
-            return {
-                "tip": "cpm",
-                "yanit": "CPM (Kritik Yol) analizi tamamlandı.",
-                "cpm": cpm_sonuc,
-            }
+            return {"tip": "cpm", "yanit": "CPM (Kritik Yol) analizi tamamlandı.", "cpm": cpm_sonuc}
 
-        if veri.get("tip") == "kuyruk" and veri.get("kuyruk"):
-            return {
-                "tip": "kuyruk",
-                "yanit": "Kuyruk teorisi (M/M/1) verileri sonuç bölümüne aktarıldı.",
-                "kuyruk": veri["kuyruk"],
-            }
+        if veri.get("tip") == "kuyruk" and isinstance(veri.get("kuyruk"), dict):
+            return {"tip": "kuyruk", "yanit": "Kuyruk teorisi (M/M/1) verileri sonuç bölümüne aktarıldı.", "kuyruk": veri["kuyruk"]}
 
-        return {
-            "tip": "sohbet",
-            "yanit": veri.get("yanit", "Yanıt üretilemedi."),
-        }
+        return {"tip": "sohbet", "yanit": veri.get("yanit", "Yanıt üretilemedi.")}
     except HTTPException:
         raise
     except Exception:
