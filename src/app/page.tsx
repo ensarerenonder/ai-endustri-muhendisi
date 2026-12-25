@@ -372,6 +372,7 @@ export default function Home() {
   const [surukleniyor, setSurukleniyor] = useState(false);
   const [sunucu, setSunucu] = useState<"hazir" | "bekliyor" | "uyaniyor" | "hata">("bekliyor");
   const [mobilGorunum, setMobilGorunum] = useState<"sohbet" | "sonuc">("sohbet");
+  const [depolamaUyarisi, setDepolamaUyarisi] = useState<string | null>(null);
   const sohbetSonuRef = useRef<HTMLDivElement>(null);
   const dosyaInputRef = useRef<HTMLInputElement>(null);
 
@@ -435,13 +436,19 @@ export default function Home() {
           ? prev.map((s, i) => (i === mevcutIdx ? yeniKayit : s))
           : [yeniKayit, ...prev];
       guncelListe.sort((a, b) => b.guncelleme - a.guncelleme);
+      const sinirliListe = guncelListe.slice(0, 20);
       try {
-        localStorage.setItem(
-          "ai_endustri_sohbetler",
-          JSON.stringify(guncelListe.slice(0, 20))
-        );
-      } catch {}
-      return guncelListe.slice(0, 20);
+        localStorage.setItem("ai_endustri_sohbetler", JSON.stringify(sinirliListe));
+        setDepolamaUyarisi(null);
+      } catch {
+        try {
+          localStorage.setItem("ai_endustri_sohbetler", JSON.stringify(sinirliListe.slice(0, 5)));
+          setDepolamaUyarisi("Tarayıcı depolama sınırı nedeniyle yalnızca son 5 sohbet saklandı.");
+        } catch {
+          setDepolamaUyarisi("Tarayıcı depolama alanı dolu; sohbet geçmişi kaydedilemedi.");
+        }
+      }
+      return sinirliListe;
     });
   }, [mesajlar, sonuc, abcSonuc, hatSonuc, oeeSonuc, cpmSonuc, aktifSohbetId]);
 
@@ -765,13 +772,12 @@ export default function Home() {
       [...mesajlar].reverse().find((m) => m.rol === "bot")?.icerik ||
       "Analiz özeti bulunmuyor.";
 
-    // Kullanıcıdan/dosyadan gelen adlar HTML olarak çalışmasın
     const kacis = (x: unknown) =>
       String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
     const barHtml = (etiket: string, yuzde: number, renk: string, sagYazi?: string) => `
       <div class="bar-row">
-        <div class="bar-label"><span><strong>${kacis(etiket)}</strong></span><span>${sagYazi ?? `%${yuzde.toFixed(1)}`}</span></div>
+        <div class="bar-label"><span><strong>${kacis(etiket)}</strong></span><span>${kacis(sagYazi ?? `%${yuzde.toFixed(1)}`)}</span></div>
         <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, yuzde))}%;background:${renk};"></div></div>
       </div>`;
 
@@ -800,7 +806,7 @@ export default function Home() {
           ${sonuc.makine_raporu.map((m) => barHtml(m.makine, m.oran, m.darbogaz ? "#e11d48" : "#059669")).join("")}
         </div>
       `;
-    } else if (sagSekme === "abc" && abcSonuc) {
+    } else if (sagSekme === "abc" && abcSonuc && abcSonuc.kalemler.length > 0) {
       const satirlar = abcSonuc.kalemler
         .map(
           (k) =>
@@ -890,7 +896,7 @@ export default function Home() {
           ${barHtml("Kalite", oeeSonuc.kalite, "#059669")}
           ${barHtml("Toplam OEE", oeeSonuc.oee, oeeSonuc.oee >= 85 ? "#059669" : "#e11d48")}
         </div>
-        <p><strong>En Büyük Kayıp Alanı:</strong> ${oeeSonuc.en_buyuk_kayip} (%${oeeSonuc.en_buyuk_kayip_orani})</p>
+        <p><strong>En Büyük Kayıp Alanı:</strong> ${kacis(oeeSonuc.en_buyuk_kayip)} (%${oeeSonuc.en_buyuk_kayip_orani})</p>
       `;
     } else if (sagSekme === "cpm" && cpmSonuc) {
       const satirlar = cpmSonuc.gorevler
@@ -901,8 +907,8 @@ export default function Home() {
         .join("");
       const ganttHtml = cpmSonuc.gorevler
         .map((g) => {
-          const solYuzde = (g.es / cpmSonuc.proje_suresi) * 100;
-          const genislikYuzde = Math.max(3, (g.sure / cpmSonuc.proje_suresi) * 100);
+          const solYuzde = (g.es / Math.max(cpmSonuc.proje_suresi, 1)) * 100;
+          const genislikYuzde = Math.max(3, (g.sure / Math.max(cpmSonuc.proje_suresi, 1)) * 100);
           return `
             <div class="bar-row">
               <div class="bar-label"><span><strong>${kacis(g.ad)}</strong> ${g.kritik ? "(Kritik)" : ""}</span><span>${g.es} → ${g.ef}</span></div>
@@ -921,10 +927,11 @@ export default function Home() {
     } else if (sagSekme === "kuyruk") {
       const lam = Number(kuyrukLambda);
       const mu = Number(kuyrukMu);
+      const kararsiz = lam > 0 && mu > 0 && lam >= mu;
       const rho = lam > 0 && mu > 0 ? Math.min(1, lam / mu) : 0;
-      const p0 = Math.max(0, 1 - rho);
+      const p0 = kararsiz ? 0 : Math.max(0, 1 - rho);
       icerikHtml = `
-        <div class="kpi">Geliş Hızı (λ): <strong>${lam}/sa</strong> | Hizmet Hızı (μ): <strong>${mu}/sa</strong> | Yoğunluk (ρ): <strong>%${(rho * 100).toFixed(1)}</strong></div>
+        <div class="kpi">Geliş Hızı (λ): <strong>${lam}/sa</strong> | Hizmet Hızı (μ): <strong>${mu}/sa</strong> | Yoğunluk (ρ): <strong>${kararsiz ? "Kararsız (λ ≥ μ)" : `%${(rho * 100).toFixed(1)}`}</strong></div>
         <h3>M/M/1 Sistem Yoğunluğu &amp; Boş Kalma Olasılığı</h3>
         <div class="chart-box">
           ${barHtml("Sistem Yoğunluğu (ρ)", rho * 100, rho >= 0.9 ? "#e11d48" : rho >= 0.7 ? "#d97706" : "#059669")}
@@ -932,7 +939,7 @@ export default function Home() {
         </div>
       `;
     } else {
-      icerikHtml = `<p class="note">Bu rapor aktif modül (<strong>${sagSekme.toUpperCase()}</strong>) ve son mühendislik değerlendirmesini içerir.</p>`;
+      icerikHtml = `<p class="note">Bu rapor aktif modül (<strong>${kacis(sagSekme.toUpperCase())}</strong>) ve son mühendislik değerlendirmesini içerir.</p>`;
     }
 
     const raporHtml = `
@@ -969,12 +976,12 @@ export default function Home() {
         <header>
           <div>
             <h1>⚙️ AI Endüstri Mühendisi — Yönetici Raporu</h1>
-            <div class="meta">Oluşturulma: ${tarih} | Modül: ${sagSekme.toUpperCase()}</div>
+            <div class="meta">Oluşturulma: ${kacis(tarih)} | Modül: ${kacis(sagSekme.toUpperCase())}</div>
           </div>
         </header>
         ${icerikHtml}
         <h3>AI Mühendis Değerlendirmesi</h3>
-        <div class="ai-box">${sonBotMesaji.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
+        <div class="ai-box">${kacis(sonBotMesaji)}</div>
       </body>
       </html>
     `;
@@ -992,16 +999,24 @@ export default function Home() {
     iframe.style.border = "0";
     document.body.appendChild(iframe);
 
-    const doc = iframe.contentWindow?.document;
-    if (!doc) return;
+    const win = iframe.contentWindow;
+    const doc = win?.document;
+    if (!win || !doc) return;
     doc.open();
     doc.write(raporHtml);
     doc.close();
 
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    }, 250);
+    const temizle = () => {
+      setTimeout(() => iframe.remove(), 500);
+    };
+    win.addEventListener("afterprint", temizle, { once: true });
+
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        win.focus();
+        win.print();
+      }, 150);
+    });
   }
 
   return (
@@ -1049,11 +1064,16 @@ export default function Home() {
         </div>
       </header>
 
-      {(sunucu === "uyaniyor" || sunucu === "hata") && (
-        <div role="status" className="px-6 py-2 text-xs text-amber-200 bg-amber-950/50 border-b border-amber-500/30">
-          {sunucu === "uyaniyor"
-            ? "Sunucu uyanıyor, ilk açılış yaklaşık bir dakika sürebilir."
-            : "Sunucuya ulaşılamadı. Biraz bekleyip sayfayı yenile."}
+      {(sunucu === "uyaniyor" || sunucu === "hata" || depolamaUyarisi) && (
+        <div role="status" className="px-6 py-2 text-xs text-amber-200 bg-amber-950/50 border-b border-amber-500/30 space-y-0.5">
+          {(sunucu === "uyaniyor" || sunucu === "hata") && (
+            <div>
+              {sunucu === "uyaniyor"
+                ? "Sunucu uyanıyor, ilk açılış yaklaşık bir dakika sürebilir."
+                : "Sunucuya ulaşılamadı. Biraz bekleyip sayfayı yenile."}
+            </div>
+          )}
+          {depolamaUyarisi && <div>{depolamaUyarisi}</div>}
         </div>
       )}
 
@@ -1173,7 +1193,7 @@ export default function Home() {
                   <button
                     onClick={(e) => sohbetSil(s.id, e)}
                     title="Sohbeti sil"
-                    className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 text-xs transition"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-slate-400 hover:text-rose-400 text-xs transition"
                   >
                     <Ikon ad="cop" />
                   </button>
@@ -1615,11 +1635,9 @@ export default function Home() {
                   </div>
                   <div className="space-y-1.5">
                     {cpmSonuc.gorevler.map((g) => {
-                      const solYuzde = (g.es / cpmSonuc.proje_suresi) * 100;
-                      const genislikYuzde = Math.max(
-                        4,
-                        (g.sure / cpmSonuc.proje_suresi) * 100
-                      );
+                      const payda = Math.max(cpmSonuc.proje_suresi, 1);
+                      const solYuzde = (g.es / payda) * 100;
+                      const genislikYuzde = Math.max(4, (g.sure / payda) * 100);
                       return (
                         <div key={g.ad} className="space-y-0.5">
                           <div className="flex justify-between text-xs text-slate-300">
@@ -1698,15 +1716,18 @@ export default function Home() {
                 </div>
 
                 {(() => {
+                  const count = Math.max(hatSonuc.istasyonlar.length, 1);
                   const maxSure = Math.max(
                     hatSonuc.takt_time * 1.15,
-                    ...hatSonuc.istasyonlar.map((i) => i.sure)
+                    ...hatSonuc.istasyonlar.map((i) => i.sure),
+                    1
                   );
                   const w = 340;
                   const h = 140;
                   const padB = 22;
                   const chartH = h - padB - 10;
-                  const barW = Math.min(44, (w - 20) / hatSonuc.istasyonlar.length - 8);
+                  const step = (w - 20) / count;
+                  const barW = Math.max(6, Math.min(44, step - 8));
                   const taktY = 10 + chartH - (hatSonuc.takt_time / maxSure) * chartH;
 
                   return (
@@ -1718,7 +1739,7 @@ export default function Home() {
                       <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible">
                         {hatSonuc.istasyonlar.map((ist, idx) => {
                           const barH = (ist.sure / maxSure) * chartH;
-                          const x = 14 + idx * ((w - 20) / hatSonuc.istasyonlar.length);
+                          const x = 10 + idx * step + Math.max(0, (step - barW) / 2);
                           const y = 10 + chartH - barH;
                           return (
                             <g key={ist.ad}>
@@ -1789,7 +1810,7 @@ export default function Home() {
                               <span className="shrink-0">{ist.sure} sn</span>
                             </div>
                             <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                              <div className="h-full bg-emerald-500" style={{ width: `${Math.min(100, (ist.sure / hatSonuc.takt_time) * 100)}%` }} />
+                              <div className="h-full bg-emerald-500" style={{ width: `${Math.min(100, (ist.sure / Math.max(hatSonuc.takt_time, 1)) * 100)}%` }} />
                             </div>
                           </div>
                         ))}
@@ -1857,9 +1878,9 @@ export default function Home() {
 
                 <div className="space-y-2">
                   {[
-                    { ad: "Kullanılabilirlik (Availability)", oran: oeeSonuc.kullanilabilirlik, renk: "bg-slate-400" },
-                    { ad: "Performans (Performance)", oran: oeeSonuc.performans, renk: "bg-slate-400" },
-                    { ad: "Kalite (Quality)", oran: oeeSonuc.kalite, renk: "bg-slate-400" },
+                    { ad: "Kullanılabilirlik (Availability)", oran: oeeSonuc.kullanilabilirlik, renk: "bg-sky-500" },
+                    { ad: "Performans (Performance)", oran: oeeSonuc.performans, renk: "bg-amber-500" },
+                    { ad: "Kalite (Quality)", oran: oeeSonuc.kalite, renk: "bg-emerald-500" },
                   ].map((item) => (
                     <div
                       key={item.ad}
@@ -1891,7 +1912,7 @@ export default function Home() {
               </div>
             )
           ) : sagSekme === "abc" ? (
-            !abcSonuc ? (
+            !abcSonuc || abcSonuc.kalemler.length === 0 ? (
               <div className="space-y-4 text-center py-12 px-2">
                 <div className="text-3xl"><Ikon ad="egri" /></div>
                 <p className="text-xs text-slate-400 leading-relaxed">
@@ -1922,7 +1943,7 @@ export default function Home() {
                   const padB = 20;
                   const chartH = h - padB - 10;
                   const step = (w - 20) / ilk.length;
-                  const barW = Math.max(10, step - 6);
+                  const barW = Math.max(6, step - 6);
                   const polylinePts = ilk
                     .map((k, idx) => {
                       const cx = 10 + idx * step + barW / 2;
@@ -2149,7 +2170,7 @@ export default function Home() {
                           (_, i) => minQ + (i / (noktalar - 1)) * (maxQ - minQ)
                         );
                         const tcVals = qList.map((q) => (D / q) * S + (q / 2) * H);
-                        const maxTC = Math.max(...tcVals);
+                        const maxTC = Math.max(...tcVals, 1);
                         const toX = (q: number) =>
                           12 + ((q - minQ) / (maxQ - minQ)) * (w - 24);
                         const toY = (val: number) =>
