@@ -633,7 +633,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
     1) Eğer mesaj veya yüklenen Excel/CSV/görsel bir üretim karması / kâr maksimizasyonu / makine kapasitesi optimizasyonu problemi ise:
     {
       "tip": "optimizasyon",
-      "yanit": "Üretim problemini modelledim ve sağdaki Optimizasyon & Darboğaz Paneli'nde çözdüm!",
+      "yanit": "Üretim problemini modelledim ve Sonuçlar bölümünde çözdüm!",
       "model": {
         "urunler": {"Tişört": 120, "Pantolon": 300},
         "makineler": {"Dikiş": 100, "Ütü": 60},
@@ -647,7 +647,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
     2) Eğer mesaj veya yüklenen Excel/CSV dosyası bir EOQ (Ekonomik Sipariş Miktarı) problemi ise:
     {
       "tip": "eoq",
-      "yanit": "EOQ verilerini okudum ve sağdaki EOQ Analizi paneline aktardım!",
+      "yanit": "EOQ verilerini okudum ve sonuç bölümündeki EOQ Analizi paneline aktardım!",
       "eoq": {
         "talep": 12000,
         "siparis_maliyeti": 300,
@@ -658,7 +658,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
     3) Eğer mesaj veya yüklenen Excel/CSV dosyası bir ABC Envanter Analizi (Pareto / ürün listesi) ise:
     {
       "tip": "abc",
-      "yanit": "Ürün listesini okudum ve sağdaki ABC Analizi panelinde sınıflandırdım!",
+      "yanit": "Ürün listesini okudum ve sonuç bölümündeki ABC Analizi panelinde sınıflandırdım!",
       "kalemler": [
         {"ad": "Ürün A", "talep": 1000, "birim_fiyat": 50},
         {"ad": "Ürün B", "talep": 500, "birim_fiyat": 20}
@@ -667,7 +667,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
     4) Eğer mesaj veya yüklenen Excel/CSV dosyası bir Hat Dengeleme / Takt Time problemi ise:
     {
       "tip": "hat",
-      "yanit": "Hat dengeleme verilerini okudum ve sağdaki Hat Dengeleme panelinde analiz ettim!",
+      "yanit": "Hat dengeleme verilerini okudum ve sonuç bölümündeki Hat Dengeleme panelinde analiz ettim!",
       "hat": {
         "istasyonlar": [
           {"ad": "1_Kesim", "sure": 42, "oncul": "-"},
@@ -681,7 +681,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
     5) Eğer mesaj veya yüklenen Excel/CSV dosyası bir OEE (Genel Ekipman Etkinliği) problemi ise:
     {
       "tip": "oee",
-      "yanit": "OEE verilerini okudum ve sağdaki OEE panelinde hesapladım!",
+      "yanit": "OEE verilerini okudum ve sonuç bölümündeki OEE panelinde hesapladım!",
       "oee": {
         "planlanan_sure_dk": 480,
         "plansiz_durus_dk": 45,
@@ -693,7 +693,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
     6) Eğer mesaj veya yüklenen Excel/CSV dosyası bir CPM (Kritik Yol / Proje Yönetimi) problemi ise:
     {
       "tip": "cpm",
-      "yanit": "Proje görevlerini modelledim ve sağdaki CPM panelinde Kritik Yolu buldum!",
+      "yanit": "Proje görevlerini modelledim ve sonuç bölümündeki CPM panelinde Kritik Yolu buldum!",
       "cpm": {
         "gorevler": [
           {"ad": "A", "sure": 4, "onculler": []},
@@ -704,7 +704,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
     7) Eğer mesaj bir Kuyruk Teorisi (M/M/1) problemi ise:
     {
       "tip": "kuyruk",
-      "yanit": "Kuyruk teorisi (M/M/1) parametrelerini sağdaki Kuyruk paneline aktardım!",
+      "yanit": "Kuyruk teorisi (M/M/1) parametrelerini sonuç bölümündeki Kuyruk paneline aktardım!",
       "kuyruk": {
         "lambda_hiz": 12,
         "mu_hiz": 15
@@ -828,7 +828,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
         if veri.get("tip") == "eoq" and veri.get("eoq"):
             return {
                 "tip": "eoq",
-                "yanit": veri.get("yanit", "EOQ verileri sağ panele aktarıldı."),
+                "yanit": veri.get("yanit", "EOQ verileri sonuç bölümüne aktarıldı."),
                 "eoq": veri["eoq"],
             }
 
@@ -867,7 +867,7 @@ def analiz_et(istek: MesajIstegi, request: Request):
         if veri.get("tip") == "kuyruk" and veri.get("kuyruk"):
             return {
                 "tip": "kuyruk",
-                "yanit": veri.get("yanit", "Kuyruk teorisi (M/M/1) verileri sağ panele aktarıldı."),
+                "yanit": veri.get("yanit", "Kuyruk teorisi (M/M/1) verileri sonuç bölümüne aktarıldı."),
                 "kuyruk": veri["kuyruk"],
             }
 
