@@ -136,6 +136,12 @@ type SohbetKaydi = {
   baslik: string;
   mesajlar: Mesaj[];
   sonuc: OptimizasyonSonucu | null;
+  analizler?: {
+    abc: AbcSonucu | null;
+    hat: HatSonucu | null;
+    oee: OeeSonucu | null;
+    cpm: CpmSonucu | null;
+  };
   guncelleme: number;
 };
 
@@ -370,6 +376,7 @@ export default function Home() {
           setAktifSohbetId(parsed[0].id);
           setMesajlar(parsed[0].mesajlar);
           setSonuc(parsed[0].sonuc?.uygun ? parsed[0].sonuc : null);
+          analizleriYukle(parsed[0].analizler);
           return;
         }
       }
@@ -408,6 +415,7 @@ export default function Home() {
         baslik,
         mesajlar: mesajlar.map(({ dosyaOnizleme, ...rest }) => rest),
         sonuc,
+        analizler: { abc: abcSonuc, hat: hatSonuc, oee: oeeSonuc, cpm: cpmSonuc },
         guncelleme: Date.now(),
       };
       const guncelListe =
@@ -423,7 +431,14 @@ export default function Home() {
       } catch {}
       return guncelListe.slice(0, 20);
     });
-  }, [mesajlar, sonuc, aktifSohbetId]);
+  }, [mesajlar, sonuc, abcSonuc, hatSonuc, oeeSonuc, cpmSonuc, aktifSohbetId]);
+
+  function analizleriYukle(a?: SohbetKaydi["analizler"]) {
+    setAbcSonuc(a?.abc ?? null);
+    setHatSonuc(a?.hat ?? null);
+    setOeeSonuc(a?.oee ?? null);
+    setCpmSonuc(a?.cpm ?? null);
+  }
 
   function yeniSohbetBaslat() {
     setAktifSohbetId(String(Date.now()));
@@ -435,6 +450,7 @@ export default function Home() {
       },
     ]);
     setSonuc(null);
+    analizleriYukle();
     setSonGorsel(null);
     setBekleyenDosya(null);
     setGecmisPanelAcik(false);
@@ -444,6 +460,7 @@ export default function Home() {
     setAktifSohbetId(kayit.id);
     setMesajlar(kayit.mesajlar);
     setSonuc(kayit.sonuc?.uygun ? kayit.sonuc : null);
+    analizleriYukle(kayit.analizler);
     setSonGorsel(null);
     setBekleyenDosya(null);
     setGecmisPanelAcik(false);
@@ -736,9 +753,13 @@ export default function Home() {
       [...mesajlar].reverse().find((m) => m.rol === "bot")?.icerik ||
       "Analiz özeti bulunmuyor.";
 
+    // Kullanıcıdan/dosyadan gelen adlar HTML olarak çalışmasın
+    const kacis = (x: unknown) =>
+      String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
     const barHtml = (etiket: string, yuzde: number, renk: string, sagYazi?: string) => `
       <div class="bar-row">
-        <div class="bar-label"><span><strong>${etiket}</strong></span><span>${sagYazi ?? `%${yuzde.toFixed(1)}`}</span></div>
+        <div class="bar-label"><span><strong>${kacis(etiket)}</strong></span><span>${sagYazi ?? `%${yuzde.toFixed(1)}`}</span></div>
         <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, yuzde))}%;background:${renk};"></div></div>
       </div>`;
 
@@ -748,13 +769,13 @@ export default function Home() {
       const planSatirlari = Object.entries(sonuc.uretim_plani)
         .map(
           ([u, info]) =>
-            `<tr><td>${u}</td><td>${info.adet} adet</td><td>${info.birim_kar.toLocaleString("tr-TR")} TL</td><td>${(info.adet * info.birim_kar).toLocaleString("tr-TR")} TL</td></tr>`
+            `<tr><td>${kacis(u)}</td><td>${info.adet} adet</td><td>${info.birim_kar.toLocaleString("tr-TR")} TL</td><td>${(info.adet * info.birim_kar).toLocaleString("tr-TR")} TL</td></tr>`
         )
         .join("");
       const makineSatirlari = sonuc.makine_raporu
         .map(
           (m) =>
-            `<tr><td>${m.makine}</td><td>${m.kullanilan} / ${m.kapasite}</td><td>%${m.oran.toFixed(1)}</td><td>${m.darbogaz ? "DARBOĞAZ" : "Normal"}</td></tr>`
+            `<tr><td>${kacis(m.makine)}</td><td>${m.kullanilan} / ${m.kapasite}</td><td>%${m.oran.toFixed(1)}</td><td>${m.darbogaz ? "DARBOĞAZ" : "Normal"}</td></tr>`
         )
         .join("");
       icerikHtml = `
@@ -771,7 +792,7 @@ export default function Home() {
       const satirlar = abcSonuc.kalemler
         .map(
           (k) =>
-            `<tr><td>${k.ad}</td><td>${k.yillik_deger.toLocaleString("tr-TR")} TL</td><td>%${k.yuzde}</td><td>%${k.kumulatif}</td><td><strong>${k.sinif}</strong></td></tr>`
+            `<tr><td>${kacis(k.ad)}</td><td>${k.yillik_deger.toLocaleString("tr-TR")} TL</td><td>%${k.yuzde}</td><td>%${k.kumulatif}</td><td><strong>${k.sinif}</strong></td></tr>`
         )
         .join("");
       const maxDeger = Math.max(...abcSonuc.kalemler.slice(0, 12).map((k) => k.yillik_deger), 1);
@@ -817,7 +838,7 @@ export default function Home() {
       const satirlar = hatSonuc.istasyonlar
         .map(
           (i) =>
-            `<tr><td>${i.ad}</td><td>${i.sure} sn</td><td>%${i.doluluk}</td><td>${i.darbogaz ? "DARBOĞAZ" : i.takt_asti ? "Takt Aştı" : "Normal"}</td></tr>`
+            `<tr><td>${kacis(i.ad)}</td><td>${i.sure} sn</td><td>%${i.doluluk}</td><td>${i.darbogaz ? "DARBOĞAZ" : i.takt_asti ? "Takt Aştı" : "Normal"}</td></tr>`
         )
         .join("");
       const maxSure = Math.max(hatSonuc.takt_time, ...hatSonuc.istasyonlar.map((i) => i.sure), 1);
@@ -827,7 +848,7 @@ export default function Home() {
           const renk = i.darbogaz ? "#e11d48" : i.takt_asti ? "#d97706" : "#0284c7";
           return `
             <div class="bar-row">
-              <div class="bar-label"><span><strong>${i.ad}</strong></span><span>${i.sure} sn</span></div>
+              <div class="bar-label"><span><strong>${kacis(i.ad)}</strong></span><span>${i.sure} sn</span></div>
               <div class="bar-track" style="position:relative;">
                 <div class="bar-fill" style="width:${(i.sure / maxSure) * 100}%;background:${renk};"></div>
                 <div style="position:absolute;left:${taktPos}%;top:0;bottom:0;border-left:2px dashed #dc2626;"></div>
@@ -841,7 +862,7 @@ export default function Home() {
         <table><thead><tr><th>İstasyon</th><th>Süre</th><th>Doluluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
         <h3>İstasyon Süreleri vs Takt Time (${hatSonuc.takt_time} sn)</h3>
         <div class="chart-box">${grafik}</div>
-        ${hatSonuc.rpw?.uygun ? `<h3>Dengelenmiş Hat (RPW) — Verimlilik %${hatSonuc.rpw.verimlilik}</h3><table><thead><tr><th>İstasyon</th><th>Görevler</th><th>Süre</th></tr></thead><tbody>${hatSonuc.rpw.istasyonlar.map((x, n) => `<tr><td>${n + 1}</td><td>${x.gorevler.join(", ")}</td><td>${x.sure} sn</td></tr>`).join("")}</tbody></table>` : ""}
+        ${hatSonuc.rpw?.uygun ? `<h3>Dengelenmiş Hat (RPW) — Verimlilik %${hatSonuc.rpw.verimlilik}</h3><table><thead><tr><th>İstasyon</th><th>Görevler</th><th>Süre</th></tr></thead><tbody>${hatSonuc.rpw.istasyonlar.map((x, n) => `<tr><td>${n + 1}</td><td>${kacis(x.gorevler.join(", "))}</td><td>${x.sure} sn</td></tr>`).join("")}</tbody></table>` : ""}
       `;
     } else if (sagSekme === "oee" && oeeSonuc) {
       icerikHtml = `
@@ -863,7 +884,7 @@ export default function Home() {
       const satirlar = cpmSonuc.gorevler
         .map(
           (g) =>
-            `<tr><td>${g.ad}</td><td>${g.sure}</td><td>${g.es}</td><td>${g.ef}</td><td>${g.ls}</td><td>${g.lf}</td><td>${g.bolluk}</td><td>${g.kritik ? "KRİTİK" : "-"}</td></tr>`
+            `<tr><td>${kacis(g.ad)}</td><td>${g.sure}</td><td>${g.es}</td><td>${g.ef}</td><td>${g.ls}</td><td>${g.lf}</td><td>${g.bolluk}</td><td>${g.kritik ? "KRİTİK" : "-"}</td></tr>`
         )
         .join("");
       const ganttHtml = cpmSonuc.gorevler
@@ -872,7 +893,7 @@ export default function Home() {
           const genislikYuzde = Math.max(3, (g.sure / cpmSonuc.proje_suresi) * 100);
           return `
             <div class="bar-row">
-              <div class="bar-label"><span><strong>${g.ad}</strong> ${g.kritik ? "(Kritik)" : ""}</span><span>${g.es} → ${g.ef}</span></div>
+              <div class="bar-label"><span><strong>${kacis(g.ad)}</strong> ${g.kritik ? "(Kritik)" : ""}</span><span>${g.es} → ${g.ef}</span></div>
               <div class="bar-track" style="position:relative">
                 <div class="bar-fill ${g.kritik ? "fill-red" : "fill-blue"}" style="position:absolute;left:${solYuzde}%;width:${genislikYuzde}%"></div>
               </div>
@@ -880,7 +901,7 @@ export default function Home() {
         })
         .join("");
       icerikHtml = `
-        <div class="kpi">Toplam Proje Süresi: <strong>${cpmSonuc.proje_suresi}</strong> | Kritik Yol: <strong>${cpmSonuc.kritik_yol.join(" → ")}</strong></div>
+        <div class="kpi">Toplam Proje Süresi: <strong>${cpmSonuc.proje_suresi}</strong> | Kritik Yol: <strong>${kacis(cpmSonuc.kritik_yol.join(" → "))}</strong></div>
         <table><thead><tr><th>Görev</th><th>Süre</th><th>ES</th><th>EF</th><th>LS</th><th>LF</th><th>Bolluk</th><th>Durum</th></tr></thead><tbody>${satirlar}</tbody></table>
         <h3>Gantt Zaman Çizelgesi</h3>
         <div class="chart-box">${ganttHtml}</div>
