@@ -1,5 +1,7 @@
 "use client";
 
+import Ikon from "./Ikon";
+
 import { useState, useRef, useEffect } from "react";
 import * as XLSX from "xlsx";
 import SenaryoPaneli from "./SenaryoPaneli";
@@ -993,7 +995,7 @@ export default function Home() {
   }
 
   return (
-    <div className="h-dvh bg-[#060911] text-slate-100 flex flex-col overflow-hidden">
+    <div className="h-dvh bg-[#060911] text-slate-100 tabular-nums flex flex-col overflow-hidden">
       {/* Üst Başlık */}
       <header className="px-3 sm:px-6 py-2 sm:py-3.5 gap-2 border-b border-slate-800/80 bg-slate-950/80 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
@@ -1004,8 +1006,8 @@ export default function Home() {
           >
             ☰
           </button>
-          <div className="hidden sm:flex w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg">
-            ⚙️
+          <div className="hidden sm:flex w-10 h-10 rounded-xl bg-cyan-600 flex items-center justify-center text-xl shadow-lg">
+            <Ikon ad="disli" />
           </div>
           <div>
             <h1 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -1025,7 +1027,7 @@ export default function Home() {
                 : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
             }`}
           >
-            🔑<span className="hidden sm:inline">{kullaniciApiKey ? " API Aktif" : " API Ayarları"}</span>
+            <Ikon ad="anahtar" /><span className="hidden sm:inline">{kullaniciApiKey ? " API Aktif" : " API Ayarları"}</span>
             <span className="sm:hidden">{kullaniciApiKey ? " ✓" : ""}</span>
           </button>
           <button
@@ -1040,8 +1042,8 @@ export default function Home() {
       {(sunucu === "uyaniyor" || sunucu === "hata") && (
         <div role="status" className="px-6 py-2 text-xs text-amber-200 bg-amber-950/50 border-b border-amber-500/30">
           {sunucu === "uyaniyor"
-            ? "⏳ Sunucu uyanıyor, ilk açılış yaklaşık bir dakika sürebilir."
-            : "⚠️ Sunucuya ulaşılamadı. Biraz bekleyip sayfayı yenile."}
+            ? "Sunucu uyanıyor, ilk açılış yaklaşık bir dakika sürebilir."
+            : "Sunucuya ulaşılamadı. Biraz bekleyip sayfayı yenile."}
         </div>
       )}
 
@@ -1051,7 +1053,7 @@ export default function Home() {
           <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-white">
-                🔑 Kendi Gemini API Anahtarını Kullan
+                <Ikon ad="anahtar" /> Kendi Gemini API Anahtarını Kullan
               </h2>
               <button
                 onClick={() => setApiModalAcik(false)}
@@ -1121,7 +1123,7 @@ export default function Home() {
               mobilGorunum === g ? "bg-cyan-600 text-white" : "bg-slate-900 text-slate-400"
             }`}
           >
-            {g === "sohbet" ? "💬 Sohbet" : "📊 Sonuçlar"}
+            {g === "sohbet" ? "Sohbet" : "Sonuçlar"}
           </button>
         ))}
       </nav>
@@ -1133,7 +1135,7 @@ export default function Home() {
           <aside className="w-64 shrink-0 border-r border-slate-800/80 bg-slate-950/95 p-3 flex flex-col gap-2 overflow-y-auto z-20 absolute lg:static inset-y-0 left-0 shadow-2xl lg:shadow-none">
             <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-800">
               <span className="text-xs font-bold text-slate-300">
-                🕘 Sohbet Geçmişi
+                <Ikon ad="saat" /> Sohbet Geçmişi
               </span>
               <button
                 onClick={() => setGecmisPanelAcik(false)}
@@ -1161,9 +1163,9 @@ export default function Home() {
                   <button
                     onClick={(e) => sohbetSil(s.id, e)}
                     title="Sohbeti sil"
-                    className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 text-[11px] transition"
+                    className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-400 text-xs transition"
                   >
-                    🗑
+                    <Ikon ad="cop" />
                   </button>
                 </div>
               ))
@@ -1183,7 +1185,7 @@ export default function Home() {
         >
           {surukleniyor && (
             <div className="absolute inset-0 z-30 bg-slate-950/85 border-2 border-dashed border-cyan-400 m-3 rounded-2xl flex flex-col items-center justify-center gap-2 pointer-events-none">
-              <div className="text-4xl">📂</div>
+              <div className="text-4xl"><Ikon ad="klasor" /></div>
               <div className="text-sm font-bold text-cyan-300">
                 Dosyayı buraya bırak
               </div>
@@ -1202,13 +1204,13 @@ export default function Home() {
               >
                 {m.rol === "bot" && (
                   <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm shrink-0">
-                    🤖
+                    <Ikon ad="robot" />
                   </div>
                 )}
                 <div
                   className={`rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                     m.rol === "user"
-                      ? "bg-gradient-to-br from-cyan-600 to-blue-700 text-white rounded-tr-sm"
+                      ? "bg-cyan-700 text-white rounded-tr-sm"
                       : "bg-slate-900/80 border border-slate-800 text-slate-200 rounded-tl-sm"
                   }`}
                 >
@@ -1229,7 +1231,7 @@ export default function Home() {
                 </div>
                 {m.rol === "user" && (
                   <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sm shrink-0">
-                    👤
+                    <Ikon ad="kisi" />
                   </div>
                 )}
               </div>
@@ -1238,10 +1240,10 @@ export default function Home() {
             {yukleniyor && (
               <div className="flex items-start gap-3 max-w-3xl">
                 <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-sm">
-                  🤖
+                  <Ikon ad="robot" />
                 </div>
                 <div className="bg-slate-900/80 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-cyan-300 animate-pulse">
-                  🔍 Backend analiz ediyor ve matematiksel modeli çözüyor...
+                  <Ikon ad="arama" /> Backend analiz ediyor ve matematiksel modeli çözüyor...
                 </div>
               </div>
             )}
@@ -1257,7 +1259,7 @@ export default function Home() {
                   }
                   className="text-xs px-3 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
                 >
-                  📦 Örnek Üretim Problemi Çöz
+                  <Ikon ad="kutu" /> Örnek Üretim Problemi Çöz
                 </button>
                 <button
                   onClick={() =>
@@ -1267,7 +1269,7 @@ export default function Home() {
                   }
                   className="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
                 >
-                  💬 SMED Nedir?
+                  <Ikon ad="sohbet" /> SMED Nedir?
                 </button>
               </div>
             )}
@@ -1292,14 +1294,14 @@ export default function Home() {
                   />
                 ) : (
                   <div className="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-base shrink-0">
-                    📄
+                    <Ikon ad="dosya" />
                   </div>
                 )}
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-slate-200 truncate max-w-[200px]">
                     {bekleyenDosya.ad}
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     Göndermek için notunu yaz veya Gönder&apos;e bas
                   </div>
                 </div>
@@ -1328,7 +1330,7 @@ export default function Home() {
                 title="Görsel (JPG/PNG), PDF, Excel, CSV veya TXT dosyası yükle"
                 className="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-200 transition disabled:opacity-50 self-end"
               >
-                📎
+                <Ikon ad="atac" />
               </button>
               <textarea
                 rows={1}
@@ -1346,7 +1348,7 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={yukleniyor || (!girdi.trim() && !bekleyenDosya)}
-                className="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-semibold text-sm text-white transition disabled:opacity-50 self-end"
+                className="px-5 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 font-semibold text-sm text-white transition disabled:opacity-50 self-end"
               >
                 Gönder
               </button>
@@ -1359,73 +1361,73 @@ export default function Home() {
           <div className="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setSagSekme("opt")}
-              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-semibold transition ${
                 sagSekme === "opt"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              📊 Üretim
+              <Ikon ad="grafik" /> Üretim
             </button>
             <button
               onClick={() => setSagSekme("eoq")}
-              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-semibold transition ${
                 sagSekme === "eoq"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              📦 EOQ
+              <Ikon ad="kutu" /> EOQ
             </button>
             <button
               onClick={() => setSagSekme("abc")}
-              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-semibold transition ${
                 sagSekme === "abc"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              📈 ABC
+              <Ikon ad="egri" /> ABC
             </button>
             <button
               onClick={() => setSagSekme("hat")}
-              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-semibold transition ${
                 sagSekme === "hat"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              ⚡ Hat Analizi
+              <Ikon ad="hiz" /> Hat Analizi
             </button>
             <button
               onClick={() => setSagSekme("oee")}
-              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-semibold transition ${
                 sagSekme === "oee"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              🏭 OEE
+              <Ikon ad="fabrika" /> OEE
             </button>
             <button
               onClick={() => setSagSekme("cpm")}
-              className={`py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-semibold transition ${
                 sagSekme === "cpm"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              ⏱️ CPM
+              <Ikon ad="saat" /> CPM
             </button>
             <button
               onClick={() => setSagSekme("kuyruk")}
-              className={`col-span-2 py-1.5 rounded-lg text-[10px] font-semibold transition ${
+              className={`col-span-2 flex flex-col items-center gap-1 py-2 rounded-lg text-xs font-semibold transition ${
                 sagSekme === "kuyruk"
                   ? "bg-cyan-600 text-white shadow"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              🚶 M/M/1 Kuyruk
+              <Ikon ad="kisiler" /> M/M/1 Kuyruk
             </button>
           </div>
 
@@ -1435,13 +1437,13 @@ export default function Home() {
               disabled={yukleniyor}
               className="flex-1 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold border border-cyan-500/30 transition disabled:opacity-50"
             >
-              ▶ Örnek çalıştır
+              <Ikon ad="oynat" /> Örnek çalıştır
             </button>
             <button
               onClick={() => sablonIndir(sagSekme)}
               className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
             >
-              📥 Excel şablonu
+              <Ikon ad="indir" /> Excel şablonu
             </button>
           </div>
 
@@ -1466,7 +1468,7 @@ export default function Home() {
                     </h3>
                     <div className="space-y-2.5">
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
+                        <label className="text-xs text-slate-400 block mb-1">
                           Geliş Hızı (λ) [Birim / Saat]
                         </label>
                         <input
@@ -1477,7 +1479,7 @@ export default function Home() {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
+                        <label className="text-xs text-slate-400 block mb-1">
                           Hizmet Hızı (μ) [Birim / Saat]
                         </label>
                         <input
@@ -1497,28 +1499,28 @@ export default function Home() {
                   ) : kararsiz ? (
                     <div className="bg-rose-950/50 border border-rose-500/40 rounded-2xl p-4 text-xs text-rose-200 leading-relaxed">
                       <div className="font-bold text-rose-300 mb-1">
-                        ⚠️ Sistem Kararsız (λ ≥ μ)
+                        <Ikon ad="uyari" /> Sistem Kararsız (λ ≥ μ)
                       </div>
                       Geliş hızı hizmet hızına eşit veya büyük olduğu için kuyruk
                       sonsuza kadar büyür. Sunucu kapasitesini artırın.
                     </div>
                   ) : (
                     <>
-                      <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                      <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                           Sistem Yoğunluğu (ρ = λ/μ)
                         </div>
                         <div className="text-3xl font-extrabold text-white mt-1">
                           %{(rho * 100).toFixed(1)}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-xs text-slate-400 mt-0.5">
                           Boş Kalma Olasılığı (P₀): %{(p0 * 100).toFixed(1)}
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Kuyrukta (Lq)
                           </div>
                           <div className="text-sm font-bold text-white mt-0.5">
@@ -1526,7 +1528,7 @@ export default function Home() {
                           </div>
                         </div>
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Sistemde (L)
                           </div>
                           <div className="text-sm font-bold text-cyan-300 mt-0.5">
@@ -1534,7 +1536,7 @@ export default function Home() {
                           </div>
                         </div>
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Kuyruk Süresi (Wq)
                           </div>
                           <div className="text-sm font-bold text-amber-300 mt-0.5">
@@ -1542,7 +1544,7 @@ export default function Home() {
                           </div>
                         </div>
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Toplam Süre (W)
                           </div>
                           <div className="text-sm font-bold text-emerald-300 mt-0.5">
@@ -1558,7 +1560,7 @@ export default function Home() {
           ) : sagSekme === "cpm" ? (
             !cpmSonuc ? (
               <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">⏱️</div>
+                <div className="text-3xl"><Ikon ad="saat" /></div>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Sohbete <em>&quot;CPM analizi yap&quot;</em> yazıp görevleri,
                   sürelerini ve öncül ilişkilerini paylaş;{" "}
@@ -1568,8 +1570,8 @@ export default function Home() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Toplam Proje Süresi
                   </div>
                   <div className="text-2xl font-extrabold text-white mt-1">
@@ -1585,13 +1587,13 @@ export default function Home() {
                     key={i}
                     className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200"
                   >
-                    ⚠️ {u}
+                    <Ikon ad="uyari" /> {u}
                   </div>
                 ))}
 
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-300">
-                    <span>📊 Gantt Zaman Çizelgesi</span>
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+                    <span><Ikon ad="grafik" /> Gantt Zaman Çizelgesi</span>
                     <span className="text-rose-300">■ Kritik ■ Normal</span>
                   </div>
                   <div className="space-y-1.5">
@@ -1603,7 +1605,7 @@ export default function Home() {
                       );
                       return (
                         <div key={g.ad} className="space-y-0.5">
-                          <div className="flex justify-between text-[10px] text-slate-300">
+                          <div className="flex justify-between text-xs text-slate-300">
                             <span className="font-semibold">{g.ad}</span>
                             <span className="text-slate-400">
                               {g.es} → {g.ef}
@@ -1639,13 +1641,13 @@ export default function Home() {
                     >
                       <div className="flex justify-between font-bold">
                         <span className={g.kritik ? "text-rose-300" : "text-white"}>
-                          {g.ad} ({g.sure}) {g.kritik ? "🔴 Kritik" : ""}
+                          {g.ad} ({g.sure}) {g.kritik ? "Kritik" : ""}
                         </span>
-                        <span className="text-[11px] text-slate-300">
+                        <span className="text-xs text-slate-300">
                           Bolluk: {g.bolluk}
                         </span>
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-1 flex justify-between">
+                      <div className="text-xs text-slate-400 mt-1 flex justify-between">
                         <span>ES: {g.es} · EF: {g.ef}</span>
                         <span>LS: {g.ls} · LF: {g.lf}</span>
                       </div>
@@ -1657,7 +1659,7 @@ export default function Home() {
           ) : sagSekme === "hat" ? (
             !hatSonuc ? (
               <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">⚡</div>
+                <div className="text-3xl"><Ikon ad="hiz" /></div>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Sohbete <em>&quot;Hat analizi yap&quot;</em> yaz veya
                   Excel/CSV yükle; <strong>Takt Time</strong> grafiği ve darboğaz
@@ -1666,14 +1668,14 @@ export default function Home() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Takt Time (Hedef Çevrim)
                   </div>
                   <div className="text-2xl font-extrabold text-white mt-1">
                     {hatSonuc.takt_time} sn / birim
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-1">
+                  <div className="text-xs text-slate-400 mt-1">
                     Hat Verimliliği: <strong className="text-emerald-300">%{hatSonuc.hat_verimliligi}</strong> · Denge Kaybı: %{hatSonuc.denge_kaybi}
                   </div>
                 </div>
@@ -1692,8 +1694,8 @@ export default function Home() {
 
                   return (
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3">
-                      <div className="flex justify-between text-[10px] font-bold text-slate-300 mb-2">
-                        <span>📊 İstasyon Süreleri vs Takt Time</span>
+                      <div className="flex justify-between text-xs font-bold text-slate-300 mb-2">
+                        <span><Ikon ad="grafik" /> İstasyon Süreleri vs Takt Time</span>
                         <span className="text-rose-400">--- Takt ({hatSonuc.takt_time}s)</span>
                       </div>
                       <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36 overflow-visible">
@@ -1717,7 +1719,7 @@ export default function Home() {
                                 x={x + barW / 2}
                                 y={y - 3}
                                 textAnchor="middle"
-                                className="fill-slate-200 text-[9px] font-bold"
+                                className="fill-slate-200 text-[10px] font-bold"
                               >
                                 {ist.sure}
                               </text>
@@ -1725,7 +1727,7 @@ export default function Home() {
                                 x={x + barW / 2}
                                 y={h - 6}
                                 textAnchor="middle"
-                                className="fill-slate-400 text-[8px]"
+                                className="fill-slate-400 text-[10px]"
                               >
                                 {ist.ad.slice(0, 6)}
                               </text>
@@ -1748,9 +1750,9 @@ export default function Home() {
 
                 {hatSonuc.rpw && (
                   <div className="bg-slate-900 border border-emerald-500/30 rounded-xl p-3 space-y-2 text-xs">
-                    <div className="font-bold text-emerald-300">⚖️ Dengelenmiş Hat (RPW)</div>
+                    <div className="font-bold text-emerald-300"><Ikon ad="terazi" /> Dengelenmiş Hat (RPW)</div>
                     {!hatSonuc.rpw.uygun ? (
-                      <div className="text-amber-300">⚠️ {hatSonuc.rpw.hata}</div>
+                      <div className="text-amber-300"><Ikon ad="uyari" /> {hatSonuc.rpw.hata}</div>
                     ) : (
                       <>
                         <div className="grid grid-cols-2 gap-2 text-center">
@@ -1775,7 +1777,7 @@ export default function Home() {
                           </div>
                         ))}
                         {hatSonuc.rpw.uyarilar.map((u) => (
-                          <div key={u} className="text-amber-300">⚠️ {u}</div>
+                          <div key={u} className="text-amber-300"><Ikon ad="uyari" /> {u}</div>
                         ))}
                       </>
                     )}
@@ -1784,7 +1786,7 @@ export default function Home() {
 
                 <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
                   <div className="font-bold text-rose-300 mb-1">
-                    🧠 Darboğaz Yorumu
+                    <Ikon ad="arama" /> Darboğaz Yorumu
                   </div>
                   <p className="text-slate-200">
                     En yavaş (darboğaz) istasyon:{" "}
@@ -1798,7 +1800,7 @@ export default function Home() {
           ) : sagSekme === "oee" ? (
             !oeeSonuc ? (
               <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">🏭</div>
+                <div className="text-3xl"><Ikon ad="fabrika" /></div>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Sohbete <em>&quot;OEE analizi yap&quot;</em> yaz veya vardiya
                   verilerini paylaş; <strong>Kullanılabilirlik</strong>,{" "}
@@ -1808,22 +1810,22 @@ export default function Home() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Toplam OEE Skoru
                   </div>
                   <div className="text-3xl font-extrabold text-white mt-1">
                     %{oeeSonuc.oee}
                   </div>
                   <div
-                    className={`text-[11px] font-semibold mt-1 ${
+                    className={`text-xs font-semibold mt-1 ${
                       oeeSonuc.oee >= oeeSonuc.dunya_standardi
                         ? "text-emerald-300"
                         : "text-amber-300"
                     }`}
                   >
                     Dünya Standardı: %{oeeSonuc.dunya_standardi}{" "}
-                    {oeeSonuc.oee >= oeeSonuc.dunya_standardi ? "✅ Üzerinde" : "⚠️ Altında"}
+                    {oeeSonuc.oee >= oeeSonuc.dunya_standardi ? "Üzerinde" : "Altında"}
                   </div>
                 </div>
 
@@ -1832,15 +1834,15 @@ export default function Home() {
                     key={i}
                     className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200"
                   >
-                    ⚠️ {u}
+                    <Ikon ad="uyari" /> {u}
                   </div>
                 ))}
 
                 <div className="space-y-2">
                   {[
-                    { ad: "Kullanılabilirlik (Availability)", oran: oeeSonuc.kullanilabilirlik, renk: "bg-cyan-500" },
-                    { ad: "Performans (Performance)", oran: oeeSonuc.performans, renk: "bg-amber-500" },
-                    { ad: "Kalite (Quality)", oran: oeeSonuc.kalite, renk: "bg-emerald-500" },
+                    { ad: "Kullanılabilirlik (Availability)", oran: oeeSonuc.kullanilabilirlik, renk: "bg-slate-400" },
+                    { ad: "Performans (Performance)", oran: oeeSonuc.performans, renk: "bg-slate-400" },
+                    { ad: "Kalite (Quality)", oran: oeeSonuc.kalite, renk: "bg-slate-400" },
                   ].map((item) => (
                     <div
                       key={item.ad}
@@ -1862,7 +1864,7 @@ export default function Home() {
 
                 <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
                   <div className="font-bold text-rose-300 mb-1">
-                    🧠 En Büyük Kayıp Alanı
+                    <Ikon ad="arama" /> En Büyük Kayıp Alanı
                   </div>
                   <p className="text-slate-200">
                     <strong>{oeeSonuc.en_buyuk_kayip}</strong> (%{oeeSonuc.en_buyuk_kayip_orani} kayıp).
@@ -1874,7 +1876,7 @@ export default function Home() {
           ) : sagSekme === "abc" ? (
             !abcSonuc ? (
               <div className="space-y-4 text-center py-12 px-2">
-                <div className="text-3xl">📈</div>
+                <div className="text-3xl"><Ikon ad="egri" /></div>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Sohbete bir <strong>Excel/CSV</strong> ürün listesi yükle veya
                   sohbete <em>&quot;ABC envanter analizi yap&quot;</em> yaz; A/B/C
@@ -1883,8 +1885,8 @@ export default function Home() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Toplam Yıllık Stok Değeri
                   </div>
                   <div className="text-2xl font-extrabold text-white mt-1">
@@ -1914,8 +1916,8 @@ export default function Home() {
 
                   return (
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3">
-                      <div className="flex justify-between text-[10px] font-bold text-slate-300 mb-2">
-                        <span>📈 Pareto Eğrisi (İlk {ilk.length} Ürün)</span>
+                      <div className="flex justify-between text-xs font-bold text-slate-300 mb-2">
+                        <span><Ikon ad="egri" /> Pareto Eğrisi (İlk {ilk.length} Ürün)</span>
                         <span className="text-amber-300">● Kümülatif %</span>
                       </div>
                       <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-36">
@@ -1987,10 +1989,10 @@ export default function Home() {
                       }`}
                     >
                       <div className="text-xs font-extrabold text-white">{s} Sınıfı</div>
-                      <div className="text-[11px] text-slate-300 mt-0.5">
+                      <div className="text-xs text-slate-300 mt-0.5">
                         {abcSonuc.ozet[s].adet} ürün
                       </div>
-                      <div className="text-[10px] font-semibold text-cyan-300 mt-0.5">
+                      <div className="text-xs font-semibold text-cyan-300 mt-0.5">
                         %{abcSonuc.ozet[s].deger_orani}
                       </div>
                     </div>
@@ -2005,7 +2007,7 @@ export default function Home() {
                     >
                       <div className="min-w-0 pr-2">
                         <div className="font-semibold text-white truncate">{k.ad}</div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           {k.yillik_deger.toLocaleString("tr-TR", {
                             maximumFractionDigits: 0,
                           })}{" "}
@@ -2013,7 +2015,7 @@ export default function Home() {
                         </div>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${
                           k.sinif === "A"
                             ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                             : k.sinif === "B"
@@ -2031,7 +2033,7 @@ export default function Home() {
                   onClick={abcExcelIndir}
                   className="w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
                 >
-                  📥 ABC Raporunu Excel İndir (.xlsx)
+                  <Ikon ad="indir" /> ABC Raporunu Excel İndir (.xlsx)
                 </button>
               </div>
             )
@@ -2058,7 +2060,7 @@ export default function Home() {
                     </h3>
                     <div className="space-y-2.5">
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
+                        <label className="text-xs text-slate-400 block mb-1">
                           Yıllık Talep (D) [Adet]
                         </label>
                         <input
@@ -2069,7 +2071,7 @@ export default function Home() {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
+                        <label className="text-xs text-slate-400 block mb-1">
                           Sipariş Maliyeti (S) [TL / Sipariş]
                         </label>
                         <input
@@ -2080,7 +2082,7 @@ export default function Home() {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
+                        <label className="text-xs text-slate-400 block mb-1">
                           Yıllık Elde Tutma Maliyeti (H) [TL / Birim]
                         </label>
                         <input
@@ -2091,7 +2093,7 @@ export default function Home() {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">
+                        <label className="text-xs text-slate-400 block mb-1">
                           Tedarik Süresi (L) [Gün]
                         </label>
                         <input
@@ -2106,14 +2108,14 @@ export default function Home() {
 
                   {gecerli ? (
                     <>
-                      <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                      <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                           Optimal Sipariş Miktarı (Q*)
                         </div>
                         <div className="text-2xl font-extrabold text-white mt-1">
                           {Math.round(qStar).toLocaleString("tr-TR")} adet
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-xs text-slate-400 mt-0.5">
                           Tam değer: {qStar.toFixed(2)} adet
                         </div>
                       </div>
@@ -2148,8 +2150,8 @@ export default function Home() {
 
                         return (
                           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3">
-                            <div className="flex justify-between text-[10px] font-bold text-slate-300 mb-2">
-                              <span>📉 EOQ Maliyet Eğrisi</span>
+                            <div className="flex justify-between text-xs font-bold text-slate-300 mb-2">
+                              <span><Ikon ad="egri" /> EOQ Maliyet Eğrisi</span>
                               <span className="text-cyan-300">
                                 — Toplam · <span className="text-amber-300">— Sipariş</span> · <span className="text-emerald-300">— Tutma</span>
                               </span>
@@ -2192,7 +2194,7 @@ export default function Home() {
                                 x={toX(qStar)}
                                 y={h - 2}
                                 textAnchor="middle"
-                                className="fill-cyan-300 text-[9px] font-bold"
+                                className="fill-cyan-300 text-[10px] font-bold"
                               >
                                 Q*={Math.round(qStar)}
                               </text>
@@ -2203,7 +2205,7 @@ export default function Home() {
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Yıllık Sipariş Sayısı
                           </div>
                           <div className="text-sm font-bold text-white mt-0.5">
@@ -2211,7 +2213,7 @@ export default function Home() {
                           </div>
                         </div>
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Sipariş Aralığı
                           </div>
                           <div className="text-sm font-bold text-white mt-0.5">
@@ -2219,7 +2221,7 @@ export default function Home() {
                           </div>
                         </div>
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Yeniden Sipariş (ROP)
                           </div>
                           <div className="text-sm font-bold text-emerald-300 mt-0.5">
@@ -2227,7 +2229,7 @@ export default function Home() {
                           </div>
                         </div>
                         <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Toplam Stok Maliyeti
                           </div>
                           <div className="text-sm font-bold text-cyan-300 mt-0.5">
@@ -2257,12 +2259,12 @@ export default function Home() {
               {sonuc.okunan_veriler && (
                 <details className="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 text-xs">
                   <summary className="cursor-pointer font-semibold text-cyan-300 select-none">
-                    📋 Okuduğum Veriler (Doğrulama)
+                    <Ikon ad="liste" /> Okuduğum Veriler (Doğrulama)
                   </summary>
-                  <div className="mt-2.5 space-y-2 text-[11px] text-slate-300">
+                  <div className="mt-2.5 space-y-2 text-xs text-slate-300">
                     {sonuc.okunan_veriler.urunler && (
                       <div>
-                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">
+                        <div className="text-xs text-slate-400 uppercase font-bold mb-1">
                           Ürün Birim Kârları
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -2283,7 +2285,7 @@ export default function Home() {
                     )}
                     {sonuc.okunan_veriler.makineler && (
                       <div>
-                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">
+                        <div className="text-xs text-slate-400 uppercase font-bold mb-1">
                           Makine Kapasiteleri
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -2302,7 +2304,7 @@ export default function Home() {
                     )}
                     {sonuc.okunan_veriler.sure_matrisi && (
                       <div>
-                        <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">
+                        <div className="text-xs text-slate-400 uppercase font-bold mb-1">
                           Birim Süreler (Makine × Ürün)
                         </div>
                         <div className="space-y-1">
@@ -2326,8 +2328,8 @@ export default function Home() {
                 </details>
               )}
 
-              <div className="bg-gradient-to-br from-cyan-950/60 to-blue-950/40 border border-cyan-500/30 rounded-2xl p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Maksimum Toplam Kâr
                 </div>
                 <div className="text-2xl font-extrabold text-white mt-1">
@@ -2340,7 +2342,7 @@ export default function Home() {
 
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  📦 Önerilen Üretim Planı
+                  <Ikon ad="kutu" /> Önerilen Üretim Planı
                 </h3>
                 <div className="space-y-2">
                   {Object.entries(sonuc.uretim_plani).map(([urun, info]) => (
@@ -2352,7 +2354,7 @@ export default function Home() {
                         <div className="text-xs font-semibold text-white">
                           {urun}
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           Birim Kâr: {info.birim_kar.toLocaleString("tr-TR")} TL
                         </div>
                       </div>
@@ -2366,7 +2368,7 @@ export default function Home() {
 
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  ⚙️ Makine Kullanım &amp; Darboğaz
+                  <Ikon ad="disli" /> Makine Kullanım &amp; Darboğaz
                 </h3>
                 <div className="space-y-2">
                   {sonuc.makine_raporu.map((m) => (
@@ -2385,7 +2387,7 @@ export default function Home() {
                               : "text-emerald-400"
                           }
                         >
-                          %{m.oran.toFixed(1)} {m.darbogaz ? "🔴" : "🟢"}
+                          %{m.oran.toFixed(1)} {m.darbogaz ? "Darboğaz" : ""}
                         </span>
                       </div>
                       <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
@@ -2396,7 +2398,7 @@ export default function Home() {
                           style={{ width: `${Math.min(100, m.oran)}%` }}
                         />
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-1">
+                      <div className="text-xs text-slate-400 mt-1">
                         {m.kullanilan} / {m.kapasite} birim
                       </div>
                     </div>
@@ -2407,7 +2409,7 @@ export default function Home() {
               {sonuc.darbogazlar?.length > 0 && (
                 <div className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3.5 text-xs leading-relaxed">
                   <div className="font-bold text-rose-300 mb-1">
-                    🧠 Stratejik Mühendis Yorumu
+                    <Ikon ad="arama" /> Stratejik Mühendis Yorumu
                   </div>
                   <p className="text-slate-200">
                     En kritik darboğaz:{" "}
@@ -2435,13 +2437,13 @@ export default function Home() {
                   onClick={raporuKopyala}
                   className="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
                 >
-                  {kopyalandi ? "✅ Kopyalandı!" : "📋 Raporu Kopyala"}
+                  {kopyalandi ? "Kopyalandı!" : "Raporu Kopyala"}
                 </button>
                 <button
                   onClick={excelIndir}
                   className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
                 >
-                  📥 Excel İndir (.xlsx)
+                  <Ikon ad="indir" /> Excel İndir (.xlsx)
                 </button>
               </div>
             </>
@@ -2451,9 +2453,9 @@ export default function Home() {
           <div className="pt-3 border-t border-slate-800/80">
             <button
               onClick={pdfRaporuOlustur}
-              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-600/25 to-blue-600/25 hover:from-cyan-600/40 hover:to-blue-600/40 text-cyan-200 text-xs font-semibold border border-cyan-500/40 transition"
+              className="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
             >
-              📄 PDF Raporu İndir / Yazdır
+              <Ikon ad="dosya" /> PDF Raporu İndir / Yazdır
             </button>
           </div>
         </aside>
