@@ -1,6 +1,6 @@
 "use client";
 
-import Ikon from "./Ikon";
+import Ikon, { type IkonAdi } from "./Ikon";
 
 import { useState, useRef, useEffect } from "react";
 import * as XLSX from "xlsx";
@@ -189,6 +189,16 @@ const MODULLER: Record<Modul, { soru: string; sablon: (string | number)[][] }> =
     sablon: [["Geliş Hızı (müşteri/saat)", "Hizmet Hızı (müşteri/saat)"], [12, 15]],
   },
 };
+
+const KARTLAR: { modul: Modul; ikon: IkonAdi; baslik: string; aciklama: string }[] = [
+  { modul: "opt", ikon: "grafik", baslik: "Üretim planı", aciklama: "En kârlı ürün karışımı ve darboğaz" },
+  { modul: "eoq", ikon: "kutu", baslik: "EOQ", aciklama: "Ne kadar ve ne zaman sipariş verilmeli?" },
+  { modul: "abc", ikon: "egri", baslik: "ABC analizi", aciklama: "Hangi stok kalemi daha önemli?" },
+  { modul: "hat", ikon: "hiz", baslik: "Hat dengeleme", aciklama: "Görevleri istasyonlara dağıt" },
+  { modul: "oee", ikon: "fabrika", baslik: "OEE", aciklama: "Ekipman ne kadar verimli?" },
+  { modul: "cpm", ikon: "saat", baslik: "CPM", aciklama: "Kritik yol ve proje süresi" },
+  { modul: "kuyruk", ikon: "kisiler", baslik: "Kuyruk (M/M/1)", aciklama: "Bekleme süresi ve yoğunluk" },
+];
 
 function sablonIndir(modul: Modul) {
   const wb = XLSX.utils.book_new();
@@ -1195,7 +1205,39 @@ export default function Home() {
             </div>
           )}
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
-            {mesajlar.map((m, idx) => (
+            {mesajlar.length === 1 && (
+              <div className="max-w-2xl mx-auto space-y-4 py-2">
+                <h2 className="text-2xl font-bold text-white">Ne çözmek istiyorsun?</h2>
+                <p className="text-sm text-slate-400">
+                  Bir kartla örneği dene ya da problemini aşağıya yaz.
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {KARTLAR.map((k) => (
+                    <button
+                      key={k.modul}
+                      disabled={yukleniyor}
+                      onClick={() => {
+                        setSagSekme(k.modul);
+                        gonder(MODULLER[k.modul].soru);
+                      }}
+                      className="text-left rounded-xl border border-slate-800 bg-slate-900 hover:border-cyan-500 p-3 transition disabled:opacity-50"
+                    >
+                      <div className="flex items-center gap-2 text-sm font-semibold text-cyan-300">
+                        <Ikon ad={k.ikon} /> {k.baslik}
+                      </div>
+                      <div className="text-xs text-slate-400 mt-1">{k.aciklama}</div>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => gonder("SMED tekniği nedir ve bir fabrikada hazırlık süresini nasıl kısaltır?")}
+                  className="text-xs text-slate-400 underline hover:text-white"
+                >
+                  Ya da teorik bir soru sor: SMED nedir?
+                </button>
+              </div>
+            )}
+            {mesajlar.length > 1 && mesajlar.map((m, idx) => (
               <div
                 key={idx}
                 className={`flex items-start gap-3 max-w-3xl ${
@@ -1248,31 +1290,6 @@ export default function Home() {
               </div>
             )}
 
-            {/* Hızlı Örnek Butonları */}
-            {mesajlar.length === 1 && (
-              <div className="flex flex-wrap gap-2 pt-2">
-                <button
-                  onClick={() =>
-                    gonder(
-                      "Atölyemde tişört ve pantolon üretiyorum. Bir tişörtten 120 TL, bir pantolondan 300 TL kâr ediyorum. Haftada dikiş makinesi 100 saat, ütü makinesi 60 saat çalışabiliyor. 1 tişört için dikişte 1 saat, ütüde 0.5 saat gerekiyor. 1 pantolon için dikişte 2 saat, ütüde 1.5 saat gerekiyor. Haftada en fazla 50 tişört satabiliyorum. En kârlı üretim planını çıkar."
-                    )
-                  }
-                  className="text-xs px-3 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition"
-                >
-                  <Ikon ad="kutu" /> Örnek Üretim Problemi Çöz
-                </button>
-                <button
-                  onClick={() =>
-                    gonder(
-                      "SMED tekniği nedir ve bir fabrikada hazırlık süresini nasıl kısaltır?"
-                    )
-                  }
-                  className="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
-                >
-                  <Ikon ad="sohbet" /> SMED Nedir?
-                </button>
-              </div>
-            )}
             <div ref={sohbetSonuRef} />
           </div>
 
@@ -1510,8 +1527,8 @@ export default function Home() {
                         <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                           Sistem Yoğunluğu (ρ = λ/μ)
                         </div>
-                        <div className="text-3xl font-extrabold text-white mt-1">
-                          %{(rho * 100).toFixed(1)}
+                        <div className="text-4xl font-extrabold text-white mt-1">
+                          <span className="text-base font-semibold text-slate-400">%</span>{(rho * 100).toFixed(1)}
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">
                           Boş Kalma Olasılığı (P₀): %{(p0 * 100).toFixed(1)}
@@ -1574,8 +1591,8 @@ export default function Home() {
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Toplam Proje Süresi
                   </div>
-                  <div className="text-2xl font-extrabold text-white mt-1">
-                    {cpmSonuc.proje_suresi} birim zaman
+                  <div className="text-4xl font-extrabold text-white mt-1">
+                    {cpmSonuc.proje_suresi} <span className="text-base font-semibold text-slate-400">birim zaman</span>
                   </div>
                   <div className="text-xs font-bold text-rose-300 mt-1.5">
                     Kritik Yol: {cpmSonuc.kritik_yol.join(" → ")}
@@ -1672,8 +1689,8 @@ export default function Home() {
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Takt Time (Hedef Çevrim)
                   </div>
-                  <div className="text-2xl font-extrabold text-white mt-1">
-                    {hatSonuc.takt_time} sn / birim
+                  <div className="text-4xl font-extrabold text-white mt-1">
+                    {hatSonuc.takt_time} <span className="text-base font-semibold text-slate-400">sn / birim</span>
                   </div>
                   <div className="text-xs text-slate-400 mt-1">
                     Hat Verimliliği: <strong className="text-emerald-300">%{hatSonuc.hat_verimliligi}</strong> · Denge Kaybı: %{hatSonuc.denge_kaybi}
@@ -1814,8 +1831,8 @@ export default function Home() {
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Toplam OEE Skoru
                   </div>
-                  <div className="text-3xl font-extrabold text-white mt-1">
-                    %{oeeSonuc.oee}
+                  <div className="text-4xl font-extrabold text-white mt-1">
+                    <span className="text-base font-semibold text-slate-400">%</span>{oeeSonuc.oee}
                   </div>
                   <div
                     className={`text-xs font-semibold mt-1 ${
@@ -1889,11 +1906,11 @@ export default function Home() {
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Toplam Yıllık Stok Değeri
                   </div>
-                  <div className="text-2xl font-extrabold text-white mt-1">
+                  <div className="text-4xl font-extrabold text-white mt-1">
                     {abcSonuc.toplam_deger.toLocaleString("tr-TR", {
                       maximumFractionDigits: 0,
                     })}{" "}
-                    TL
+                    <span className="text-base font-semibold text-slate-400">TL</span>
                   </div>
                 </div>
 
@@ -2112,8 +2129,8 @@ export default function Home() {
                         <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                           Optimal Sipariş Miktarı (Q*)
                         </div>
-                        <div className="text-2xl font-extrabold text-white mt-1">
-                          {Math.round(qStar).toLocaleString("tr-TR")} adet
+                        <div className="text-4xl font-extrabold text-white mt-1">
+                          {Math.round(qStar).toLocaleString("tr-TR")} <span className="text-base font-semibold text-slate-400">adet</span>
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">
                           Tam değer: {qStar.toFixed(2)} adet
@@ -2332,11 +2349,11 @@ export default function Home() {
                 <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Maksimum Toplam Kâr
                 </div>
-                <div className="text-2xl font-extrabold text-white mt-1">
+                <div className="text-4xl font-extrabold text-white mt-1">
                   {sonuc.max_kar.toLocaleString("tr-TR", {
                     minimumFractionDigits: 2,
                   })}{" "}
-                  TL
+                  <span className="text-base font-semibold text-slate-400">TL</span>
                 </div>
               </div>
 
