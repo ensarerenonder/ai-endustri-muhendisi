@@ -19,14 +19,23 @@ function Saatler({ veri, setVeri }: Ozellik) {
   return (
     <div className="space-y-2">
       {[...makineler].map(([anahtar, ad]) => (
-        <label key={anahtar} className="flex items-center justify-between gap-3">
-          {ad}
+        <div key={anahtar} className="grid grid-cols-[1fr_6rem_6rem] items-end gap-2">
+          <span className="pb-3">{ad}</span>
+          <label className="text-xs text-slate-400">Kaç tane?
+            <input
+              type="number" min={1} max={999} step="1" placeholder="1" className={GIRDI}
+              value={veri.makineAdet?.[anahtar] ?? ""}
+              onChange={(e) => setVeri({ ...veri, makineAdet: { ...veri.makineAdet, [anahtar]: e.target.value === "" ? undefined! : Math.min(999, Math.max(1, Math.floor(Number(e.target.value)))) } })}
+            />
+          </label>
+          <label className="text-xs text-slate-400">Günde saat
           <input
-            type="number" min={0} max={24} step="0.5" placeholder="saat" className={`${GIRDI} !w-28`}
+            type="number" min={0} max={24} step="0.5" placeholder="saat" className={GIRDI}
             value={veri.makineSaat?.[anahtar] ?? ""}
             onChange={(e) => setVeri({ ...veri, makineSaat: { ...veri.makineSaat, [anahtar]: e.target.value === "" ? undefined! : Math.min(24, Math.max(0, Number(e.target.value))) } })}
           />
-        </label>
+          </label>
+        </div>
       ))}
     </div>
   );
@@ -85,7 +94,7 @@ function Sihirbaz({ veri, setVeri, bitir }: Ozellik & { bitir: () => void }) {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-xl font-bold">3/3 · Makineler günde kaç saat çalışıyor?</h2>
+      <h2 className="text-xl font-bold">3/3 · Kaç makinen var, günde kaç saat çalışıyor?</h2>
       <Saatler veri={veri} setVeri={setVeri} />
       <button className={ANA} disabled={eksikSaat} onClick={bitir}>Bitti</button>
     </div>
