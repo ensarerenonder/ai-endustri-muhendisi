@@ -222,8 +222,9 @@ export default function AtolyeModu() {
           <p>Veriler yalnızca bu tarayıcıda saklanır. Düzenli yedek alın.</p>
           <div className="flex flex-wrap gap-3 items-center">
             <button className={DUGME} onClick={yedekAl}>Yedek al</button>
-            <label>Yedekten yükle{" "}
-              <input type="file" accept=".json" onChange={async (e) => {
+            <label className="px-3 py-2 rounded border border-slate-700 text-sm font-semibold text-slate-100 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-cyan-500">
+              Yedekten yükle
+              <input type="file" accept=".json" className="sr-only" onChange={async (e) => {
                 const dosya = e.target.files?.[0];
                 e.target.value = "";
                 if (!dosya) return;
