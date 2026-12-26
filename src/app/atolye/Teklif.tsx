@@ -19,10 +19,12 @@ type Ozellik = {
   termin: string;
   bitis: string;
   fason: number;
+  musteriAdi?: string;
 };
 
-export default function Teklif({ veri, setVeri, bugun, urun, adet, termin, bitis, fason }: Ozellik) {
-  const [musteri, setMusteri] = useState("");
+export default function Teklif({ veri, setVeri, bugun, urun, adet, termin, bitis, fason, musteriAdi }: Ozellik) {
+  const [elle, setMusteri] = useState("");
+  const musteri = musteriAdi ?? elle;
   const [fiyat, setFiyat] = useState("");
   const [fasonVar, setFasonVar] = useState(false);
   const [hata, setHata] = useState("");
@@ -80,7 +82,7 @@ export default function Teklif({ veri, setVeri, bugun, urun, adet, termin, bitis
     <div className="space-y-2 border-t border-slate-700 pt-3">
       <h3 className="font-bold">Teklif belgesi</h3>
       <div className="grid sm:grid-cols-2 gap-2">
-        <input aria-label="Müşteri adı" placeholder="Müşteri adı" className={GIRDI} value={musteri} onChange={(e) => setMusteri(e.target.value)} />
+        {musteriAdi === undefined && <input aria-label="Müşteri adı" placeholder="Müşteri adı" className={GIRDI} value={musteri} onChange={(e) => setMusteri(e.target.value)} />}
         <input aria-label="Birim fiyat" type="number" min={0} step="0.01" placeholder="Birim fiyat (TL, KDV hariç)" className={GIRDI} value={fiyat} onChange={(e) => setFiyat(e.target.value)} />
       </div>
       {fason > 0 && (
