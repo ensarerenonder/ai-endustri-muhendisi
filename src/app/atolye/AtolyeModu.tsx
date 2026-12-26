@@ -6,7 +6,12 @@ import { ANAHTAR, BOS, CalismaAlani, gecerliMi } from "./model";
 
 const GIRDI = "w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100";
 const DUGME = "px-3 py-2 rounded bg-cyan-600 text-white text-sm font-semibold";
-type Alan = [ad: string, etiket: string, tip?: "number" | "date"];
+type Alan = [ad: string, etiket: string, tip?: "number" | "date", secenekler?: string[]];
+
+// "2026-12-20" -> "20 Aralık"
+const gunYaz = (t: string, bugun: string) =>
+  new Date(`${t}T00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: t.slice(0, 4) === bugun.slice(0, 4) ? undefined : "numeric" });
+const gunFarki = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 function Form({ alanlar, ekle }: { alanlar: Alan[]; ekle: (v: Record<string, string>) => string | void }) {
   const [v, setV] = useState<Record<string, string>>({});
@@ -23,10 +28,17 @@ function Form({ alanlar, ekle }: { alanlar: Alan[]; ekle: (v: Record<string, str
         if (!sorun) setV({});
       }}
     >
-      {alanlar.map(([a, etiket, tip]) => (
+      {alanlar.map(([a, etiket, tip, secenekler]) => (
         <label key={a} className="text-xs text-slate-400">
           {etiket}
-          <input className={GIRDI} type={tip ?? "text"} min={0} step="any" value={v[a] ?? ""} onChange={(e) => setV({ ...v, [a]: e.target.value })} />
+          {secenekler ? (
+            <select className={GIRDI} value={v[a] ?? ""} onChange={(e) => setV({ ...v, [a]: e.target.value })}>
+              <option value="">{secenekler.length ? "Seçin" : "Önce reçete ekleyin"}</option>
+              {secenekler.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          ) : (
+            <input className={GIRDI} type={tip ?? "text"} min={0} step="any" value={v[a] ?? ""} onChange={(e) => setV({ ...v, [a]: e.target.value })} />
+          )}
         </label>
       ))}
       <button className={`${DUGME} self-end`}>Ekle</button>
@@ -35,13 +47,14 @@ function Form({ alanlar, ekle }: { alanlar: Alan[]; ekle: (v: Record<string, str
   );
 }
 
-function Liste({ satirlar }: { satirlar: { id: string; metin: string; sil: () => void }[] }) {
+function Liste({ satirlar }: { satirlar: { id: string; metin: React.ReactNode; ek?: React.ReactNode; sil: () => void }[] }) {
   if (!satirlar.length) return <p className="text-sm text-slate-400">Henüz kayıt yok.</p>;
   return (
     <ul className="divide-y divide-slate-700 border-y border-slate-700">
       {satirlar.map((s) => (
         <li key={s.id} className="flex justify-between gap-3 py-2 text-sm">
-          <span>{s.metin}</span>
+          <span className="flex-1">{s.metin}</span>
+          {s.ek}
           <button className="text-rose-400" onClick={() => confirm("Silinsin mi?") && s.sil()}>Sil</button>
         </li>
       ))}
@@ -144,7 +157,7 @@ export default function AtolyeModu() {
         {sekme === "emir" && (
           <>
             <Form
-              alanlar={[["musteri", "Müşteri"], ["urun", "Ürün (reçetedeki ad)"], ["adet", "Adet", "number"], ["termin", "Termin", "date"]]}
+              alanlar={[["musteri", "Müşteri"], ["urun", "Ürün", undefined, veri.urunler.map((u) => u.ad)], ["adet", "Adet", "number"], ["termin", "Termin", "date"]]}
               ekle={(v) => {
                 const u = veri.urunler.find((x) => x.ad.toLocaleLowerCase("tr") === v.urun.trim().toLocaleLowerCase("tr"));
                 if (!u) return "Bu ürünün reçetesi yok. Önce Reçeteler sekmesinden ekleyin.";
@@ -152,11 +165,38 @@ export default function AtolyeModu() {
                 setVeri({ ...veri, isEmirleri: [...veri.isEmirleri, { id: id(), musteri: v.musteri.trim(), urunId: u.id, adet: Number(v.adet), termin: v.termin, durum: "bekliyor" }] });
               }}
             />
-            <Liste satirlar={[...veri.isEmirleri].sort((a, b) => a.termin.localeCompare(b.termin)).map((e) => ({
-              id: e.id,
-              metin: `${e.termin} · ${e.musteri} · ${e.adet} ${urunAdi(e.urunId)}${e.termin < bugun ? " · GECİKTİ" : ""}`,
-              sil: () => setVeri({ ...veri, isEmirleri: veri.isEmirleri.filter((x) => x.id !== e.id) }),
-            }))} />
+            <Liste satirlar={[...veri.isEmirleri]
+              // Bitenler sona, kalanlar termine göre
+              .sort((a, b) => Number(a.durum === "bitti") - Number(b.durum === "bitti") || a.termin.localeCompare(b.termin))
+              .map((e) => {
+                const kalan = bugun ? gunFarki(bugun, e.termin) : 0;
+                return {
+                  id: e.id,
+                  metin: (
+                    <span className={e.durum === "bitti" ? "text-slate-500 line-through" : ""}>
+                      {gunYaz(e.termin, bugun)} · {e.musteri} · {e.adet} {urunAdi(e.urunId)}
+                      {e.durum !== "bitti" && bugun && (
+                        <span className={kalan < 0 ? "text-rose-400 font-semibold" : "text-slate-400"}>
+                          {" · "}{kalan < 0 ? `${-kalan} gün gecikti` : kalan === 0 ? "bugün teslim" : `${kalan} gün kaldı`}
+                        </span>
+                      )}
+                    </span>
+                  ),
+                  ek: (
+                    <select
+                      aria-label="Durum"
+                      className="bg-slate-950 border border-slate-700 rounded px-2 text-xs"
+                      value={e.durum}
+                      onChange={(olay) => setVeri({ ...veri, isEmirleri: veri.isEmirleri.map((x) => x.id === e.id ? { ...x, durum: olay.target.value as typeof e.durum } : x) })}
+                    >
+                      <option value="bekliyor">Bekliyor</option>
+                      <option value="uretimde">Üretimde</option>
+                      <option value="bitti">Bitti</option>
+                    </select>
+                  ),
+                  sil: () => setVeri({ ...veri, isEmirleri: veri.isEmirleri.filter((x) => x.id !== e.id) }),
+                };
+              })} />
           </>
         )}
 
