@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Plan from "./Plan";
 import { ANAHTAR, BOS, CalismaAlani, gecerliMi } from "./model";
 
 const GIRDI = "w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100";
@@ -67,7 +68,7 @@ export default function AtolyeModu() {
   const [hazir, setHazir] = useState(false);
   const [uyari, setUyari] = useState("");
   const [bugun, setBugun] = useState("");
-  const [sekme, setSekme] = useState<"emir" | "recete" | "kayit">("emir");
+  const [sekme, setSekme] = useState<"emir" | "plan" | "recete" | "kayit">("emir");
 
   useEffect(() => {
     setBugun(new Date().toLocaleDateString("sv-SE"));
@@ -121,11 +122,13 @@ export default function AtolyeModu() {
           <div><b className="text-2xl">{durus}</b><div className="text-xs text-slate-400">dk toplam duruş</div></div>
           <div><b className="text-2xl">{uretilen ? `%${((fire / uretilen) * 100).toFixed(1)}` : "–"}</b><div className="text-xs text-slate-400">fire oranı</div></div>
         </div>
-        <nav className="flex gap-2">
-          {([["emir", "İş Emirleri"], ["recete", "Reçeteler"], ["kayit", "Duruş / Fire"]] as const).map(([k, ad]) => (
+        <nav className="flex flex-wrap gap-2">
+          {([["emir", "İş Emirleri"], ["plan", "Plan / Teklif"], ["recete", "Reçeteler"], ["kayit", "Duruş / Fire"]] as const).map(([k, ad]) => (
             <button key={k} onClick={() => setSekme(k)} className={sekme === k ? DUGME : "px-3 py-2 rounded border border-slate-700 text-sm"}>{ad}</button>
           ))}
         </nav>
+
+        {sekme === "plan" && <Plan veri={veri} setVeri={setVeri} bugun={bugun} />}
 
         {sekme === "recete" && (
           <>
