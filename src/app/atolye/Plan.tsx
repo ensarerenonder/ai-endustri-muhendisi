@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { CalismaAlani, IsEmri } from "./model";
 import { makineAnahtari, planla, PlanSatiri } from "./hesap";
+import Teklif from "./Teklif";
 
 const GIRDI = "bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100";
 const yaz = (t: string) => new Date(`${t}T12:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
@@ -70,6 +71,18 @@ export default function Plan({ veri, setVeri, bugun }: { veri: CalismaAlani; set
           <input aria-label="Termin" type="date" min={bugun} className={GIRDI} value={teklif.termin} onChange={(e) => setTeklif({ ...teklif, termin: e.target.value })} />
         </div>
         {teklifSonucu && <Sonuc s={teklifSonucu} />}
+        {yeni && teklifSonucu?.bitis && (
+          <Teklif
+            veri={veri}
+            setVeri={setVeri}
+            bugun={bugun}
+            urun={veri.urunler.find((u) => u.id === yeni.urunId)?.ad ?? ""}
+            adet={yeni.adet}
+            termin={yeni.termin}
+            bitis={teklifSonucu.bitis}
+            fason={teklifSonucu.fason}
+          />
+        )}
       </section>
 
       <p className="text-xs text-slate-400">
