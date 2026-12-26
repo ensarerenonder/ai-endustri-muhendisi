@@ -43,7 +43,7 @@ export function planla(veri: CalismaAlani, emirler: IsEmri[], bugun: string): Pl
       if (adet > 0)
         for (const o of ops) {
           const m = makineAnahtari(o.makine);
-          t = Math.max(t, yeni[m] ?? 0) + (adet * o.dakika) / (veri.makineSaat![m] * 60);
+          t = Math.max(t, yeni[m] ?? 0) + (adet * o.dakika) / (veri.makineSaat![m] * 60 * (veri.makineAdet?.[m] || 1));
           yeni[m] = t;
         }
       return { yeni, gun: Math.ceil(t - 1e-9) };
